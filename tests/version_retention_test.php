@@ -112,9 +112,10 @@ final class version_retention_test extends \advanced_testcase {
         $this->assertSame(file_replacer::MAX_VERSIONS_PER_LOCATION, $DB->count_records(self::TABLE));
         $this->assertSame(file_replacer::MAX_VERSIONS_PER_LOCATION, $this->count_blobs());
         $this->assertCount(file_replacer::MAX_VERSIONS_PER_LOCATION, file_replacer::get_history_for_location($location));
-        // The newest archived version is the image before the last replacement.
+        // The current image is the newest version, then the image it replaced.
         $history = file_replacer::get_history_for_location($location);
-        $this->assertSame(sha1(self::png(24)), $history[0]['contenthash']);
+        $this->assertSame(sha1(self::png(25)), $history[0]['contenthash']);
+        $this->assertSame(sha1(self::png(24)), $history[1]['contenthash']);
 
         provider::export_user_data(new approved_contextlist($USER, 'filter_dixeo_imageeditor', [$context->id]));
         $subcontext = [get_string('privacy:pathversions', 'filter_dixeo_imageeditor')];
@@ -170,7 +171,8 @@ final class version_retention_test extends \advanced_testcase {
             [$location, ] = $this->create_location();
             file_replacer::apply_binary($location, self::png(10 + $i), (int) $USER->id, file_replacer::SOURCE_UPLOAD);
         }
-        $this->assertSame(5, $DB->count_records(self::TABLE));
+        // Each image has its original and its current version.
+        $this->assertSame(10, $DB->count_records(self::TABLE));
         $reads = $DB->perf_get_reads();
         $task->execute();
         $this->assertSame($onelocation, $DB->perf_get_reads() - $reads);
@@ -179,6 +181,8 @@ final class version_retention_test extends \advanced_testcase {
     /**
      * Fill a location with exactly the capped number of versions, the original image being the oldest.
      *
+     * The original image and each replacement are versions, the current image included.
+     *
      * @return array{0: location, 1: \stdClass} Location and the original image's version row.
      */
     private function create_full_history(): array {
@@ -186,7 +190,7 @@ final class version_retention_test extends \advanced_testcase {
 
         [$location, ] = $this->create_location();
         $original = $location->get_stored_file()->get_contenthash();
-        for ($i = 1; $i <= file_replacer::MAX_VERSIONS_PER_LOCATION; $i++) {
+        for ($i = 1; $i < file_replacer::MAX_VERSIONS_PER_LOCATION; $i++) {
             file_replacer::apply_binary($location, self::png($i), (int) $USER->id, file_replacer::SOURCE_UPLOAD);
         }
         $this->assertSame(file_replacer::MAX_VERSIONS_PER_LOCATION, $DB->count_records(self::TABLE));
@@ -197,7 +201,7 @@ final class version_retention_test extends \advanced_testcase {
     }
 
     /**
-     * Reverting to the oldest version of a full history keeps that version, which is now the live image.
+     * Reverting to the oldest version of a full history makes it the newest version, with its source.
      */
     public function test_revert_to_oldest_version_keeps_it_in_history(): void {
         global $DB, $USER;
@@ -207,8 +211,10 @@ final class version_retention_test extends \advanced_testcase {
         file_replacer::revert_to_version($location, (int) $oldest->id, (int) $USER->id);
 
         $this->assertSame($oldest->contenthash, $location->get_stored_file()->get_contenthash());
-        $this->assertTrue($DB->record_exists(self::TABLE, ['id' => $oldest->id]));
-        $this->assertLessThanOrEqual(file_replacer::MAX_VERSIONS_PER_LOCATION + 1, $DB->count_records(self::TABLE));
+        $newest = file_replacer::get_history_for_location($location)[0];
+        $this->assertSame($oldest->contenthash, $newest['contenthash']);
+        $this->assertSame((string) $oldest->source, $newest['source']);
+        $this->assertSame(file_replacer::MAX_VERSIONS_PER_LOCATION, $DB->count_records(self::TABLE));
     }
 
     /**
@@ -235,7 +241,7 @@ final class version_retention_test extends \advanced_testcase {
     }
 
     /**
-     * The next change after reverting to the oldest version keeps that image as the newest version.
+     * The next change after reverting to the oldest version keeps that image, next to the new one.
      */
     public function test_change_after_revert_to_oldest_keeps_previous_image(): void {
         global $DB, $USER;
@@ -245,13 +251,13 @@ final class version_retention_test extends \advanced_testcase {
 
         file_replacer::apply_binary($location, self::png(500), (int) $USER->id, file_replacer::SOURCE_EDITED);
 
-        $this->assert_newest_version_with_blob($location, $oldest->contenthash);
+        $this->assert_previous_version_with_blob($location, $oldest->contenthash);
         $this->assertSame(file_replacer::MAX_VERSIONS_PER_LOCATION, $DB->count_records(self::TABLE));
         $this->assertSame(file_replacer::MAX_VERSIONS_PER_LOCATION, $this->count_blobs());
     }
 
     /**
-     * Re-uploading the oldest image and then changing it keeps the re-uploaded image as the newest version.
+     * Re-uploading the oldest image and then changing it keeps the re-uploaded image, next to the new one.
      */
     public function test_reupload_of_oldest_image_keeps_previous_image(): void {
         global $DB, $USER;
@@ -262,13 +268,14 @@ final class version_retention_test extends \advanced_testcase {
         file_replacer::apply_binary($location, $bytes, (int) $USER->id, file_replacer::SOURCE_UPLOAD);
         file_replacer::apply_binary($location, self::png(501), (int) $USER->id, file_replacer::SOURCE_UPLOAD);
 
-        $this->assert_newest_version_with_blob($location, $oldest->contenthash);
+        $this->assert_previous_version_with_blob($location, $oldest->contenthash);
         $this->assertSame(file_replacer::MAX_VERSIONS_PER_LOCATION, $DB->count_records(self::TABLE));
         $this->assertSame(file_replacer::MAX_VERSIONS_PER_LOCATION, $this->count_blobs());
     }
 
     /**
-     * Across new images, reverts and re-uploads, the image live before a write is always the newest version.
+     * Across new images, reverts and re-uploads, the current image is the newest version and the
+     * image live before the write is the next one.
      */
     public function test_previous_image_is_never_pruned(): void {
         global $DB, $USER;
@@ -295,30 +302,31 @@ final class version_retention_test extends \advanced_testcase {
             }
 
             $this->assertSame($newhash, $location->get_stored_file()->get_contenthash());
-            $this->assert_newest_version_with_blob($location, $previous);
+            $this->assertSame($newhash, file_replacer::get_history_for_location($location)[0]['contenthash'], "Write {$i}");
+            $this->assert_previous_version_with_blob($location, $previous);
             if ($wasarchived) {
                 $this->assertTrue($DB->record_exists(self::TABLE, ['contenthash' => $newhash]), "Write {$i}");
             }
             $rows = $DB->count_records(self::TABLE);
             $this->assertSame($rows, $this->count_blobs(), "Write {$i}");
-            $this->assertLessThanOrEqual(file_replacer::MAX_VERSIONS_PER_LOCATION + 1, $rows, "Write {$i}");
+            $this->assertLessThanOrEqual(file_replacer::MAX_VERSIONS_PER_LOCATION, $rows, "Write {$i}");
         }
     }
 
     /**
-     * Assert that a content hash is the newest history entry and its blob exists.
+     * Assert that a content hash is the history entry right after the current image and its blob exists.
      *
      * @param location $location
      * @param string $contenthash
      * @return void
      */
-    private function assert_newest_version_with_blob(location $location, string $contenthash): void {
+    private function assert_previous_version_with_blob(location $location, string $contenthash): void {
         global $DB;
 
         $row = $DB->get_record(self::TABLE, ['locationhash' => $location->hash(), 'contenthash' => $contenthash]);
         $this->assertNotFalse($row);
         $this->assertNotSame('', $this->version_content((int) $row->id));
-        $this->assertSame($contenthash, file_replacer::get_history_for_location($location)[0]['contenthash']);
+        $this->assertSame($contenthash, file_replacer::get_history_for_location($location)[1]['contenthash']);
     }
 
     /**
@@ -348,17 +356,20 @@ final class version_retention_test extends \advanced_testcase {
 
         [$location, ] = $this->create_location();
         file_replacer::apply_binary($location, self::png(1), (int) $USER->id, file_replacer::SOURCE_UPLOAD);
-        $raster = $DB->get_record(self::TABLE, [], '*', MUST_EXIST);
+        $raster = array_keys($DB->get_records(self::TABLE, null, 'id ASC', 'id'));
+        $this->assertCount(2, $raster);
         $svg = $this->insert_version_blob($location, '<svg xmlns="http://www.w3.org/2000/svg"/>', 'image/svg+xml');
         $pdf = $this->insert_version_blob($location, '%PDF-1.4 legacy', 'application/pdf');
-        $this->assertSame(3, $this->count_blobs());
+        $this->assertSame(4, $this->count_blobs());
 
         (new cleanup_version_history())->execute();
 
-        $this->assertTrue($DB->record_exists(self::TABLE, ['id' => $raster->id]));
+        foreach ($raster as $id) {
+            $this->assertTrue($DB->record_exists(self::TABLE, ['id' => $id]));
+        }
         $this->assertFalse($DB->record_exists(self::TABLE, ['id' => $svg]));
         $this->assertFalse($DB->record_exists(self::TABLE, ['id' => $pdf]));
-        $this->assertSame(1, $this->count_blobs());
+        $this->assertSame(2, $this->count_blobs());
     }
 
     /**

@@ -152,7 +152,7 @@ final class content_image_events_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $versionid = (int) $history[0]['id'];
+        $versionid = (int) $history[1]['id'];
 
         $sink = $this->redirectEvents();
         file_replacer::delete_version($versionid, $location, (int) $USER->id);

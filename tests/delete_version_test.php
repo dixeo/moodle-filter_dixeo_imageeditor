@@ -116,7 +116,7 @@ final class delete_version_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $versionid = (int) $history[0]['id'];
+        $versionid = (int) $history[1]['id'];
 
         $result = delete_version::execute(
             $location->contextid,
@@ -129,8 +129,10 @@ final class delete_version_test extends \advanced_testcase {
             $versionid
         );
 
-        $this->assertEmpty($result['history']);
+        // Only the current image is left.
+        $this->assertCount(1, $result['history']);
         $this->assertNotEmpty($result['current_contenthash']);
+        $this->assertSame($result['current_contenthash'], $result['history'][0]['contenthash']);
     }
 
     public function test_delete_version_rejects_foreign_versionid(): void {
@@ -146,7 +148,7 @@ final class delete_version_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $versionid = (int) $history[0]['id'];
+        $versionid = (int) $history[1]['id'];
 
         [$otherlocation, $othercourseid] = $this->create_page_image_location();
 
@@ -180,7 +182,7 @@ final class delete_version_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $versionid = (int) $history[0]['id'];
+        $versionid = (int) $history[1]['id'];
 
         job_repository::create_job($location, 'job-locked', (int) $USER->id);
         job_repository::update_status(
@@ -218,9 +220,10 @@ final class delete_version_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $pngversionid = (int) $history[0]['id'];
+        $pngversionid = (int) $history[1]['id'];
 
         file_replacer::revert_to_version($location, $pngversionid, (int) $USER->id);
+        $pngversionid = (int) file_replacer::get_history_for_location($location)[0]['id'];
 
         try {
             delete_version::execute(

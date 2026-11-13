@@ -171,8 +171,11 @@ final class get_location_status_test extends \advanced_testcase {
         $this->assertSame(sha1($png), $file->get_contenthash());
         $this->assertSame((int) $owner->id, (int) $file->get_userid());
         $versions = $DB->get_records('filter_dixeo_imageeditor_version', ['locationhash' => $location->hash()]);
-        $this->assertCount(1, $versions);
-        $this->assertSame((int) $owner->id, (int) reset($versions)->usermodified);
+        // The replaced image and the applied one, both recorded for the owner.
+        $this->assertCount(2, $versions);
+        foreach ($versions as $version) {
+            $this->assertSame((int) $owner->id, (int) $version->usermodified);
+        }
         $this->assertSame((int) $poller->id, (int) $USER->id);
         $this->assertSame((int) $poller->id, (int) $_SESSION['USER']->id);
     }

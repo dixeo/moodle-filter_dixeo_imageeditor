@@ -25,11 +25,11 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'filter_dixeo_imageeditor';
-$plugin->version = 2026111900;
+$plugin->version = 2026111901;
 $plugin->requires = 2024100700;
 $plugin->supported = [405, 405];
 $plugin->dependencies = [
-    'local_dixeo' => 2026113002,
+    'local_dixeo' => 2026113005,
 ];
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '1.2.0';
+$plugin->release = '1.3.0';

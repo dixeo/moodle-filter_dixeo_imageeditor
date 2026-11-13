@@ -121,9 +121,14 @@ final class file_replacer_test extends \advanced_testcase {
         $versions = $DB->get_records('filter_dixeo_imageeditor_version', [
             'locationhash' => $location->hash(),
         ]);
-        $this->assertCount(1, $versions);
-        $version = reset($versions);
-        $this->assertSame($originalhash, $version->contenthash);
+        $this->assertCount(2, $versions);
+        $sources = array_column($versions, 'source', 'contenthash');
+        $this->assertSame(file_replacer::SOURCE_ORIGINAL, $sources[$originalhash]);
+        $this->assertSame(file_replacer::SOURCE_GENERATED, $sources[$updated->get_contenthash()]);
+
+        $history = file_replacer::get_history_for_location($location);
+        $this->assertSame($updated->get_contenthash(), $history[0]['contenthash']);
+        $this->assertSame($originalhash, $history[1]['contenthash']);
     }
 
     public function test_apply_binary_rejects_svg(): void {
@@ -215,8 +220,9 @@ final class file_replacer_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $this->assertNotEmpty($history);
-        $versionid = (int) $history[0]['id'];
+        $this->assertCount(2, $history);
+        $this->assertSame($originalhash, $history[1]['contenthash']);
+        $versionid = (int) $history[1]['id'];
 
         file_replacer::revert_to_version($location, $versionid, (int) $USER->id);
 
@@ -226,6 +232,12 @@ final class file_replacer_test extends \advanced_testcase {
         $this->assertCount(2, $DB->get_records('filter_dixeo_imageeditor_version', [
             'locationhash' => $location->hash(),
         ]));
+
+        // The restored version is the newest one and keeps the source of its image.
+        $history = file_replacer::get_history_for_location($location);
+        $this->assertSame($originalhash, $history[0]['contenthash']);
+        $this->assertSame(file_replacer::SOURCE_ORIGINAL, $history[0]['source']);
+        $this->assertSame(file_replacer::SOURCE_GENERATED, $history[1]['source']);
     }
 
     public function test_revert_between_known_versions_does_not_duplicate_history(): void {
@@ -242,7 +254,7 @@ final class file_replacer_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $pngversionid = (int) $history[0]['id'];
+        $pngversionid = (int) $history[1]['id'];
 
         file_replacer::revert_to_version($location, $pngversionid, (int) $USER->id);
         $this->assertCount(2, $DB->get_records('filter_dixeo_imageeditor_version', [
@@ -250,16 +262,12 @@ final class file_replacer_test extends \advanced_testcase {
         ]));
 
         $history = file_replacer::get_history_for_location($location);
-        $jpegversionid = null;
-        foreach ($history as $item) {
-            $record = $DB->get_record('filter_dixeo_imageeditor_version', ['id' => $item['id']], '*', MUST_EXIST);
-            if ($record->contenthash !== $originalhash) {
-                $jpegversionid = (int) $record->id;
-                break;
-            }
-        }
-        $this->assertNotNull($jpegversionid);
+        $this->assertSame($originalhash, $history[0]['contenthash']);
+        $pngversionid = (int) $history[0]['id'];
+        $jpegversionid = (int) $history[1]['id'];
+        $this->assertNotSame($originalhash, $history[1]['contenthash']);
 
+        // Restoring the current version changes nothing.
         file_replacer::revert_to_version($location, $pngversionid, (int) $USER->id);
         $this->assertCount(2, $DB->get_records('filter_dixeo_imageeditor_version', [
             'locationhash' => $location->hash(),
@@ -287,7 +295,9 @@ final class file_replacer_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $pngversionid = (int) $history[0]['id'];
+        $jpeghash = (string) $history[0]['contenthash'];
+        $jpegversionid = (int) $history[0]['id'];
+        $pngversionid = (int) $history[1]['id'];
 
         file_replacer::revert_to_version($location, $pngversionid, (int) $USER->id);
         $this->assertSame($originalhash, $location->get_stored_file()->get_contenthash());
@@ -306,10 +316,13 @@ final class file_replacer_test extends \advanced_testcase {
             'locationhash' => $location->hash(),
         ]));
         $this->assertSame($countbefore, $countafter);
-        $this->assertFalse($DB->record_exists('filter_dixeo_imageeditor_version', ['id' => $pngversionid]));
-        $newest = file_replacer::get_history_for_location($location)[0];
-        $this->assertSame($originalhash, $newest['contenthash']);
-        $this->assertNotSame($pngversionid, $newest['id']);
+        $this->assertFalse($DB->record_exists('filter_dixeo_imageeditor_version', ['id' => $jpegversionid]));
+        $history = file_replacer::get_history_for_location($location);
+        $this->assertSame($jpeghash, $history[0]['contenthash']);
+        $this->assertSame(file_replacer::SOURCE_EDITED, $history[0]['source']);
+        $this->assertNotSame($jpegversionid, $history[0]['id']);
+        $this->assertSame($originalhash, $history[1]['contenthash']);
+        $this->assertSame(file_replacer::SOURCE_ORIGINAL, $history[1]['source']);
     }
 
     public function test_delete_version_removes_record_and_file(): void {
@@ -325,12 +338,14 @@ final class file_replacer_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $this->assertCount(1, $history);
-        $versionid = (int) $history[0]['id'];
+        $this->assertCount(2, $history);
+        $versionid = (int) $history[1]['id'];
 
         file_replacer::delete_version($versionid, $location, (int) $USER->id);
 
-        $this->assertEmpty(file_replacer::get_history_for_location($location));
+        $history = file_replacer::get_history_for_location($location);
+        $this->assertCount(1, $history);
+        $this->assertSame(file_replacer::get_current_contenthash($location), $history[0]['contenthash']);
         $this->assertFalse($DB->record_exists('filter_dixeo_imageeditor_version', ['id' => $versionid]));
     }
 
@@ -389,13 +404,14 @@ final class file_replacer_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $pngversionid = (int) $history[0]['id'];
+        $pngversionid = (int) $history[1]['id'];
 
         file_replacer::revert_to_version($location, $pngversionid, (int) $USER->id);
         $this->assertSame(
             file_replacer::get_current_contenthash($location),
-            $history[0]['contenthash']
+            $history[1]['contenthash']
         );
+        $pngversionid = (int) file_replacer::get_history_for_location($location)[0]['id'];
 
         try {
             file_replacer::delete_version($pngversionid, $location, (int) $USER->id);
@@ -443,11 +459,14 @@ final class file_replacer_test extends \advanced_testcase {
             file_replacer::SOURCE_GENERATED
         );
 
+        // Only the new image is recorded; the error stub never enters history.
         $versions = $DB->get_records('filter_dixeo_imageeditor_version', [
             'locationhash' => $location->hash(),
         ]);
-        $this->assertCount(0, $versions);
-        $this->assertSame([], file_replacer::get_history_for_location($location));
+        $this->assertCount(1, $versions);
+        $version = reset($versions);
+        $this->assertSame(file_replacer::get_current_contenthash($location), $version->contenthash);
+        $this->assertNotSame($errorhash, $version->contenthash);
     }
 
     /**
@@ -474,6 +493,8 @@ final class file_replacer_test extends \advanced_testcase {
         $file->replace_file_with($temp);
         $temp->delete();
 
+        $placeholderhash = $location->get_stored_file()->get_contenthash();
+
         file_replacer::apply_binary(
             $location,
             self::fixture_jpeg_bytes(),
@@ -481,7 +502,11 @@ final class file_replacer_test extends \advanced_testcase {
             file_replacer::SOURCE_GENERATED
         );
 
-        $this->assertCount(0, $DB->get_records('filter_dixeo_imageeditor_version', [
+        $this->assertFalse($DB->record_exists('filter_dixeo_imageeditor_version', [
+            'locationhash' => $location->hash(),
+            'contenthash' => $placeholderhash,
+        ]));
+        $this->assertCount(1, $DB->get_records('filter_dixeo_imageeditor_version', [
             'locationhash' => $location->hash(),
         ]));
     }

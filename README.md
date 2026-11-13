@@ -27,7 +27,7 @@ The caption under the image (or the credit line of a slideshow featured image) i
 
 - Moodle 4.5 (`$plugin->requires` is `2024100700`, `$plugin->supported` is `[405, 405]`)
 - PHP 8.1+
-- [local_dixeo](https://github.com/dixeo/moodle-local_dixeo) version `2026111400` or later (`$plugin->dependencies`)
+- [local_dixeo](https://github.com/dixeo/moodle-local_dixeo) version `2026111901` or later (`$plugin->dependencies`)
 - A Dixeo API key for generate and AI edit
 
 ## Acquiring a Dixeo API key

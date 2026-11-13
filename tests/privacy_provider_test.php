@@ -117,9 +117,11 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
             file_replacer::SOURCE_GENERATED
         );
 
+        // The replaced image and the new current image are both versions.
         $history = file_replacer::get_history_for_location($location);
-        $this->assertCount(1, $history);
-        $versionid = (int) $history[0]['id'];
+        $this->assertCount(2, $history);
+        $this->assertSame($originalhash, $history[1]['contenthash']);
+        $versionid = (int) $history[1]['id'];
 
         $systemcontext = \context_system::instance();
         $fs = get_file_storage();
@@ -142,13 +144,18 @@ final class privacy_provider_test extends \core_privacy\tests\provider_testcase 
         $subcontext = [get_string('privacy:pathversions', 'filter_dixeo_imageeditor')];
         $data = $writer->get_data($subcontext);
         $this->assertNotEmpty($data->versions);
-        $this->assertCount(1, $data->versions);
+        $this->assertCount(2, $data->versions);
 
         $files = $writer->get_files($subcontext);
-        $this->assertNotEmpty($files);
-        $exported = reset($files);
-        $this->assertInstanceOf(\stored_file::class, $exported);
-        $this->assertSame($originalhash, $exported->get_contenthash());
+        $this->assertCount(2, $files);
+        $exported = null;
+        foreach ($files as $file) {
+            $this->assertInstanceOf(\stored_file::class, $file);
+            if ($file->get_contenthash() === $originalhash) {
+                $exported = $file;
+            }
+        }
+        $this->assertNotNull($exported);
         $this->assertSame($archivedfile->get_filename(), $exported->get_filename());
     }
 }

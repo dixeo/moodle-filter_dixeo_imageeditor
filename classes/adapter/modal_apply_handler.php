@@ -18,6 +18,7 @@ namespace filter_dixeo_imageeditor\adapter;
 
 use local_dixeo\service\image\content\apply_handler;
 use local_dixeo\service\image\content\location;
+use local_dixeo\service\image\search\attribution;
 
 /**
  * Applies modal poll results via file_replacer (version history).
@@ -29,6 +30,9 @@ use local_dixeo\service\image\content\location;
 final class modal_apply_handler implements apply_handler {
     /**
      * Apply a modal poll job result via file_replacer.
+     *
+     * A searched result carries its attribution, which file_replacer records and shows; the
+     * licence policy of the slot was already enforced by local_dixeo before this call.
      *
      * @param location $location
      * @param array $jobresult
@@ -42,6 +46,6 @@ final class modal_apply_handler implements apply_handler {
         int $userid,
         string $source
     ): void {
-        file_replacer::apply_job_result($location, $jobresult, $userid, $source);
+        file_replacer::apply_job_result($location, $jobresult, $userid, $source, attribution::from_result($jobresult));
     }
 }

@@ -68,6 +68,7 @@ class provider implements
             [
                 'prompt' => 'privacy:metadata:local_dixeo:prompt',
                 'images' => 'privacy:metadata:local_dixeo:images',
+                'searchterm' => 'privacy:metadata:image_job:searchterm',
             ],
             'privacy:metadata:local_dixeo'
         );

@@ -28,7 +28,11 @@ namespace filter_dixeo_imageeditor;
 use context_module;
 use filter_dixeo_imageeditor\external\get_editor_context;
 use filter_dixeo_imageeditor\adapter\image_util;
+use local_dixeo\searched_image_fixture;
+use local_dixeo\service\image\apply\registry;
 use local_dixeo\service\image\content\location;
+use local_dixeo\service\image\content_target;
+use local_dixeo\service\image_credit_service;
 use local_dixeo\repository\image\job_repository;
 use local_dixeo\service\image\policy;
 
@@ -36,6 +40,7 @@ defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
 require_once($CFG->dirroot . '/mod/page/lib.php');
+require_once($CFG->dirroot . '/local/dixeo/tests/fixtures/searched_image_fixture.php');
 
 /**
  * Tests for the get_editor_context external function.
@@ -122,6 +127,53 @@ final class get_editor_context_test extends \advanced_testcase {
         $this->assertFalse($result['locked']);
         $this->assertSame(image_util::get_web_image_accept_attribute(), $result['upload_accept']);
         $this->assertArrayHasKey('status', $result['location_status']);
+        $this->assertSame('', $result['credithtml']);
+    }
+
+    /**
+     * After a search apply, the current image is the first history entry labelled "Searched", and
+     * the caption the page shows is returned.
+     */
+    public function test_get_editor_context_after_a_search_apply(): void {
+        global $DB;
+
+        [$location, $courseid] = $this->create_page_image_location();
+        $cm = get_coursemodule_from_id('page', \context::instance_by_id($location->contextid)->instanceid, 0, false, MUST_EXIST);
+        $DB->set_field('page', 'content', '<p><img src="@@PLUGINFILE@@/embedded.png" alt=""></p>', ['id' => $cm->instance]);
+        $job = job_repository::create_job($location, 'remote-search', (int) get_admin()->id);
+
+        registry::apply(
+            content_target::from_location($location),
+            searched_image_fixture::result('by'),
+            (int) get_admin()->id,
+            'generated',
+            $job
+        );
+
+        $result = get_editor_context::execute(
+            $location->contextid,
+            $location->component,
+            $location->filearea,
+            $location->itemid,
+            $location->filepath,
+            $location->filename,
+            $courseid
+        );
+
+        $this->assertCount(2, $result['history']);
+        $this->assertSame($result['current_contenthash'], $result['history'][0]['contenthash']);
+        $this->assertSame('searched', $result['history'][0]['source']);
+        $this->assertSame(get_string('version_source_searched', 'filter_dixeo_imageeditor'), $result['history'][0]['sourcelabel']);
+        $this->assertSame('original', $result['history'][1]['source']);
+        $this->assertStringContainsString('dixeo-image-credit', $result['credithtml']);
+        $this->assertStringContainsString('Green leaf', $result['credithtml']);
+        $expected = format_text(
+            image_credit_service::caption_html_for_location($location),
+            FORMAT_HTML,
+            ['context' => \context::instance_by_id($location->contextid)]
+        );
+        $this->assertSame($expected, $result['credithtml']);
+        $this->assertStringContainsString('https://creativecommons.org/licenses/by/4.0/', $result['credithtml']);
     }
 
     /**

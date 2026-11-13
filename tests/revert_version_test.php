@@ -227,7 +227,7 @@ final class revert_version_test extends \advanced_testcase {
         $originalhash = $location->get_stored_file()->get_contenthash();
         file_replacer::apply_binary($location, self::fixture_jpeg_bytes(), (int) $USER->id, file_replacer::SOURCE_UPLOAD);
         $this->assertSame('image/jpeg', $location->get_stored_file()->get_mimetype());
-        $versionid = (int) file_replacer::get_history_for_location($location)[0]['id'];
+        $versionid = (int) file_replacer::get_history_for_location($location)[1]['id'];
 
         $result = self::call_revert($location, $courseid, $versionid);
 
@@ -249,7 +249,7 @@ final class revert_version_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $versionid = (int) $history[0]['id'];
+        $versionid = (int) $history[1]['id'];
 
         $result = revert_version::execute(
             $location->contextid,
@@ -280,7 +280,7 @@ final class revert_version_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $versionid = (int) $history[0]['id'];
+        $versionid = (int) $history[1]['id'];
 
         [$otherlocation, $othercourseid] = $this->create_page_image_location();
 
@@ -314,7 +314,7 @@ final class revert_version_test extends \advanced_testcase {
         );
 
         $history = file_replacer::get_history_for_location($location);
-        $versionid = (int) $history[0]['id'];
+        $versionid = (int) $history[1]['id'];
 
         job_repository::create_job($location, 'job-locked', (int) $USER->id);
         job_repository::update_status(

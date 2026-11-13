@@ -215,6 +215,7 @@ trait location_parameters {
         return new external_multiple_structure(new external_single_structure([
             'id' => new external_value(PARAM_INT, 'Version id'),
             'source' => new external_value(PARAM_ALPHA, 'Source'),
+            'sourcelabel' => new external_value(PARAM_TEXT, 'Source label'),
             'contenthash' => new external_value(PARAM_ALPHANUMEXT, 'Archived contenthash'),
             'timecreated' => new external_value(PARAM_INT, 'Created time'),
             'usermodified' => new external_value(PARAM_INT, 'User id'),

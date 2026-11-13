@@ -102,11 +102,56 @@ final class file_replacer_credit_test extends \advanced_testcase {
     }
 
     /**
+     * The file takes the author and license of a searched image; an edit and a revert keep those of the work.
+     */
+    public function test_file_author_and_license_follow_the_image(): void {
+        global $DB;
+        [, $location] = $this->captioned_page('by', false);
+        $location->get_stored_file()->set_author('Teacher');
+        $location->get_stored_file()->set_license('allrightsreserved');
+        $userid = (int) get_admin()->id;
+
+        file_replacer::apply_binary($location, $this->jpeg([7, 7, 7]), $userid, file_replacer::SOURCE_MANUAL);
+        $this->assert_author_and_license('Teacher', 'allrightsreserved', $location);
+
+        file_replacer::apply_binary(
+            $location,
+            $this->jpeg([40, 160, 60]),
+            $userid,
+            file_replacer::SOURCE_GENERATED,
+            $this->attribution('by')
+        );
+        $this->assert_author_and_license('Jane Doe', 'cc-4.0', $location);
+
+        file_replacer::apply_binary($location, $this->jpeg([1, 2, 3]), $userid, file_replacer::SOURCE_EDITED);
+        $this->assert_author_and_license('Jane Doe', 'cc-4.0', $location);
+
+        file_replacer::apply_binary($location, $this->jpeg([200, 200, 0]), $userid, file_replacer::SOURCE_UPLOAD);
+        $this->assert_author_and_license(null, null, $location);
+
+        $versions = $DB->get_records('filter_dixeo_imageeditor_version', ['locationhash' => $location->hash()], 'id ASC', 'id');
+        file_replacer::revert_to_version($location, (int) array_key_first($versions), $userid);
+        $this->assert_author_and_license('Teacher', 'allrightsreserved', $location);
+    }
+
+    /**
+     * Assert the author and license of the live file.
+     *
+     * @param string|null $author Author.
+     * @param string|null $license License short name.
+     * @param location $location Image location.
+     */
+    private function assert_author_and_license(?string $author, ?string $license, location $location): void {
+        $file = $location->get_stored_file();
+        $this->assertSame([$author, $license], [$file->get_author(), $file->get_license()]);
+    }
+
+    /**
      * Slideshow featured image: an upload hides the line by hash, a manual edit carries it.
      */
     public function test_slideshow_featured_image(): void {
         global $DB;
-        if (!class_exists('\\mod_slideshow\\local\\featured_image_credit')) {
+        if (!class_exists('\\mod_slideshow\\featured_image_credit')) {
             $this->markTestSkipped('mod_slideshow with the featured image credit API is not installed.');
         }
         $course = $this->getDataGenerator()->create_course();
@@ -130,7 +175,7 @@ final class file_replacer_credit_test extends \advanced_testcase {
 
         file_replacer::apply_binary($location, $this->jpeg([200, 200, 0]), (int) get_admin()->id, file_replacer::SOURCE_UPLOAD);
         $slide = $DB->get_record('slideshow_slide', ['id' => $slideid]);
-        $this->assertNull(\mod_slideshow\local\featured_image_credit::for_file($slide, $location->get_stored_file()));
+        $this->assertNull(\mod_slideshow\featured_image_credit::for_file($slide, $location->get_stored_file()));
     }
 
     /**

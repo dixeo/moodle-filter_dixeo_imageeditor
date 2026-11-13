@@ -86,7 +86,7 @@ final class get_editor_context extends external_api {
         $prefillprompt = '';
         $prefillquality = 'medium';
         $prefillmode = 'landscape';
-        if (($status['status'] ?? '') === job_repository::STATUS_FAILED) {
+        if (($status['status'] ?? '') === job_repository::STATUS_FAILED && ($status['prefill_mode'] ?? '') !== 'search') {
             $prefillprompt = (string) ($status['prefill_prompt'] ?? '');
             $prefillquality = (string) ($status['prefill_quality'] ?? 'medium');
             $prefillmode = (string) ($status['prefill_mode'] ?? 'landscape');
@@ -100,6 +100,8 @@ final class get_editor_context extends external_api {
             'policy_can_edit' => $policy['can_edit'],
             'cap_can_generate' => $caps['can_generate'],
             'cap_can_edit' => $caps['can_edit'],
+            'can_search' => $policy['can_generate'] && $caps['can_generate']
+                && \local_dixeo\api\capabilities::supports('image_search') !== false,
             'locked' => job_repository::has_blocking_job($location),
             'location_status' => $status,
             'upload_accept' => image_util::get_web_image_accept_attribute(),
@@ -126,6 +128,7 @@ final class get_editor_context extends external_api {
             'policy_can_edit' => new external_value(PARAM_BOOL, 'Policy allows edit'),
             'cap_can_generate' => new external_value(PARAM_BOOL, 'User can generate'),
             'cap_can_edit' => new external_value(PARAM_BOOL, 'User can edit'),
+            'can_search' => new external_value(PARAM_BOOL, 'Open-licence image search is offered'),
             'locked' => new external_value(PARAM_BOOL, 'Job in progress'),
             'location_status' => self::location_status_returns(),
             'upload_accept' => new external_value(PARAM_TEXT, 'Accepted upload file types'),

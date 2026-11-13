@@ -129,7 +129,16 @@ final class apply_manual_edit_test extends \advanced_testcase {
             'contenthash' => $originalhash,
         ]);
         $this->assertNotFalse($version);
-        $this->assertSame(file_replacer::SOURCE_MANUAL, $version->source);
+        $this->assertSame(file_replacer::SOURCE_ORIGINAL, $version->source);
+
+        $current = $DB->get_record('filter_dixeo_imageeditor_version', [
+            'locationhash' => $location->hash(),
+            'contenthash' => $result['current_contenthash'],
+        ]);
+        $this->assertNotFalse($current);
+        $this->assertSame(file_replacer::SOURCE_MANUAL, $current->source);
+        $this->assertSame($result['current_contenthash'], $result['history'][0]['contenthash']);
+        $this->assertSame('', $result['credithtml']);
 
         $latest = $DB->get_record('filter_dixeo_imageeditor_version', [
             'locationhash' => $location->hash(),
