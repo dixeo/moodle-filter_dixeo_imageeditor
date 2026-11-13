@@ -20,6 +20,8 @@ use local_dixeo\service\image\content\asset_helper;
 use local_dixeo\service\image\content\in_place_writer;
 use local_dixeo\service\image\content\location;
 use local_dixeo\service\image\result_helper;
+use local_dixeo\service\image\search\attribution;
+use local_dixeo\service\image_credit_service;
 use filter_dixeo_imageeditor\event\content_image_updated;
 use filter_dixeo_imageeditor\event\content_image_version_deleted;
 
@@ -336,20 +338,27 @@ final class file_replacer {
      * @param string $binary
      * @param int $userid
      * @param string $source
+     * @param attribution|null $attribution Credit of a searched image, or null for an image with none.
      * @return void
      */
-    public static function apply_binary(location $location, string $binary, int $userid, string $source): void {
+    public static function apply_binary(
+        location $location,
+        string $binary,
+        int $userid,
+        string $source,
+        ?attribution $attribution = null
+    ): void {
         $file = $location->get_stored_file();
         if (!$file) {
             // Icon tiles have no photo yet. The first image creates the file
             // and records it as the section photo, which replaces the icon.
             image_util::assert_valid_web_image_content($binary);
-            tiles_section_photo::create($location, $binary, $userid);
+            tiles_section_photo::create($location, $binary, $userid, $attribution);
             content_image_updated::create_from_location($location, $userid, $source)->trigger();
             return;
         }
 
-        self::replace_with_history($location, $file, $binary, $source, $userid);
+        self::replace_with_history($location, $file, $binary, $source, $userid, 'error_upload_invalid_image', $attribution);
     }
 
     /**
@@ -366,6 +375,7 @@ final class file_replacer {
      * @param string $source Version source recorded for the archived image.
      * @param int $userid User making the change.
      * @param string $errorstring Language string key when the bytes are not a valid image.
+     * @param attribution|null $attribution Credit of a searched image, or null for an image with none.
      * @return void
      * @throws \moodle_exception $errorstring, or local_dixeo error:image_dimensions.
      */
@@ -375,13 +385,26 @@ final class file_replacer {
         string $binary,
         string $source,
         int $userid,
-        string $errorstring = 'error_upload_invalid_image'
+        string $errorstring = 'error_upload_invalid_image',
+        ?attribution $attribution = null
     ): void {
         $mimetype = image_util::assert_valid_web_image_content($binary, $errorstring);
 
+        $previoushash = $target->get_contenthash();
         self::archive_current($location, $source, $userid);
         in_place_writer::replace_content($target, $binary, $userid, $mimetype);
-        self::prune_history($location, $target->get_contenthash());
+        $newhash = $target->get_contenthash();
+
+        // The credit follows the bytes: a manual or AI edit is an adaptation of the credited work,
+        // and an upload, a new image or a revert simply carries the credit of its own content, if any.
+        // Credit rows are shared by every course, so none is ever deleted here.
+        if ($source === self::SOURCE_MANUAL || $source === self::SOURCE_EDITED) {
+            image_credit_service::carry_over($previoushash, $newhash);
+        }
+        image_credit_service::record($attribution, $newhash);
+        image_credit_service::sync_content_caption($location);
+
+        self::prune_history($location, $newhash);
 
         content_image_updated::create_from_location($location, $userid, $source)->trigger();
     }

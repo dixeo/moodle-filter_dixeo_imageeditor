@@ -124,6 +124,43 @@ final class get_editor_context_test extends \advanced_testcase {
         $this->assertArrayHasKey('status', $result['location_status']);
     }
 
+    /**
+     * A slideshow featured image without a Dixeo credit returns the author and licence credit
+     * mod_slideshow shows for its file, so an edit does not hide it until the page is reloaded.
+     */
+    public function test_get_editor_context_returns_the_slideshow_file_credit(): void {
+        global $DB;
+        if (!method_exists('\\mod_slideshow\\featured_image_credit', 'from_file_fields')) {
+            $this->markTestSkipped('mod_slideshow with the file credit is not installed.');
+        }
+        $this->setAdminUser();
+        $course = $this->getDataGenerator()->create_course();
+        $slideshow = $this->getDataGenerator()->create_module('slideshow', ['course' => $course->id]);
+        $slideid = (int) $DB->insert_record('slideshow_slide', (object) [
+            'slideshow' => $slideshow->id, 'name' => 'Leaves', 'content' => '', 'contentformat' => FORMAT_HTML,
+            'layout' => 'contentright', 'hidden' => 0, 'sortorder' => 0, 'timemodified' => time(), 'hidetitle' => 0,
+        ]);
+        $file = get_file_storage()->create_file_from_string([
+            'contextid' => context_module::instance($slideshow->cmid)->id, 'component' => 'mod_slideshow',
+            'filearea' => 'image', 'itemid' => $slideid, 'filepath' => '/', 'filename' => 'featured.png',
+            'author' => 'Ana Example', 'license' => 'cc-4.0',
+        ], self::fixture_png_bytes());
+        $location = location::from_stored_file($file);
+
+        $result = get_editor_context::execute(
+            $location->contextid,
+            $location->component,
+            $location->filearea,
+            $location->itemid,
+            $location->filepath,
+            $location->filename,
+            (int) $course->id
+        );
+
+        $this->assertSame(\mod_slideshow\featured_image_credit::from_file_fields($file), $result['credithtml']);
+        $this->assertStringContainsString('Ana Example', $result['credithtml']);
+    }
+
     public function test_get_editor_context_reports_locked_flag(): void {
         global $USER;
 

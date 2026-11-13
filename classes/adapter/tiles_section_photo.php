@@ -16,6 +16,8 @@
 
 namespace filter_dixeo_imageeditor\adapter;
 
+use local_dixeo\service\image\search\attribution;
+use local_dixeo\service\image_credit_service;
 use local_dixeo\service\image\content\location;
 
 /**
@@ -137,9 +139,10 @@ final class tiles_section_photo {
      * @param location $location
      * @param string $binary
      * @param int $userid
+     * @param attribution|null $attribution Credit of a searched image, or null for an image with none.
      * @return void
      */
-    public static function create(location $location, string $binary, int $userid): void {
+    public static function create(location $location, string $binary, int $userid, ?attribution $attribution = null): void {
         if (!self::is_pending($location)) {
             throw new \moodle_exception('error_not_eligible', 'filter_dixeo_imageeditor');
         }
@@ -165,6 +168,9 @@ final class tiles_section_photo {
         $context = \context::instance_by_id($location->contextid);
         $photo = new \format_tiles\local\tile_photo($context, $location->itemid);
         $photo->set_file($file);
+
+        // Shown by the local_dixeo course-page credit block.
+        image_credit_service::record_file($attribution, $file);
     }
 
     /**

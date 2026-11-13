@@ -28,6 +28,8 @@ use local_dixeo\repository\image\job_repository;
 use local_dixeo\service\image\job_orchestrator;
 use local_dixeo\service\image\content\location;
 use local_dixeo\service\image\content_target;
+use local_dixeo\service\image\search\credit_policy;
+use local_dixeo\service\image_credit_service;
 use local_dixeo\service\image_generation_service;
 
 /**
@@ -154,6 +156,7 @@ trait location_parameters {
             'imageurl' => file_replacer::get_current_image_url($location),
             'current_contenthash' => file_replacer::get_current_contenthash($location),
             'history' => file_replacer::get_history_for_location($location),
+            'credithtml' => self::credit_html($location),
         ];
     }
 
@@ -235,5 +238,51 @@ trait location_parameters {
             'prefill_quality' => new external_value(PARAM_ALPHA, 'Prefill quality', VALUE_OPTIONAL),
             'prefill_mode' => new external_value(PARAM_ALPHA, 'Prefill mode', VALUE_OPTIONAL),
         ]);
+    }
+
+    /**
+     * Caption the page shows under the image for its current file, formatted like the page.
+     *
+     * Built server-side from the stored credit by local_dixeo, never from client input. A slideshow
+     * featured image without a Dixeo credit falls back to the author and licence of its file, as
+     * mod_slideshow does when it renders the slide.
+     *
+     * @param location $location
+     * @return string Caption HTML, or an empty string when the image shows no caption.
+     */
+    protected static function credit_html(location $location): string {
+        $html = image_credit_service::caption_html_for_location($location);
+        if ($html === null || $html === '') {
+            return self::slideshow_file_credit($location);
+        }
+        return format_text($html, FORMAT_HTML, ['context' => \context::instance_by_id($location->contextid)]);
+    }
+
+    /**
+     * Credit mod_slideshow shows for a featured image file that has no Dixeo credit.
+     *
+     * @param location $location
+     * @return string Escaped HTML, or an empty string for any other image, or when the installed
+     *     mod_slideshow has no such credit.
+     */
+    private static function slideshow_file_credit(location $location): string {
+        $class = '\\mod_slideshow\\featured_image_credit';
+        if (
+            credit_policy::slot_for_location($location) !== credit_policy::SLOT_SLIDESHOW_FEATURED
+            || !method_exists($class, 'from_file_fields')
+        ) {
+            return '';
+        }
+        $file = $location->get_stored_file();
+        return $file ? $class::from_file_fields($file) : '';
+    }
+
+    /**
+     * Returns description of the caption field.
+     *
+     * @return external_value
+     */
+    protected static function credit_html_returns(): external_value {
+        return new external_value(PARAM_RAW, 'Caption HTML under the image; empty when none', VALUE_DEFAULT, '');
     }
 }

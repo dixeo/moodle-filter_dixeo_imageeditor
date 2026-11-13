@@ -13,11 +13,21 @@ Once the filter is enabled, an edit control appears on eligible embedded images.
 
 Without a Dixeo API key, generate and AI edit are unavailable. Crop, adjust, and upload do not call the API.
 
+### Credits of open-licence images
+
+Images found by the Dixeo image search carry a credit (title, author, licence, source), stored by local_dixeo for the image file. The filter keeps that credit in step with every change it makes:
+
+- Cropping, adjusting or AI-editing a credited image keeps the credit, marked "Adapted from".
+- Uploading or generating a new image replaces the credit: the new image has none.
+- Restoring a version restores the credit of that version, or none.
+
+The caption under the image (or the credit line of a slideshow featured image) is updated by local_dixeo.
+
 ## Requirements
 
 - Moodle 4.5 (`$plugin->requires` is `2024100700`, `$plugin->supported` is `[405, 405]`)
 - PHP 8.1+
-- [local_dixeo](https://github.com/dixeo/moodle-local_dixeo) version `2026110602` or later (`$plugin->dependencies`)
+- [local_dixeo](https://github.com/dixeo/moodle-local_dixeo) version `2026111400` or later (`$plugin->dependencies`)
 - A Dixeo API key for generate and AI edit
 
 ## Acquiring a Dixeo API key

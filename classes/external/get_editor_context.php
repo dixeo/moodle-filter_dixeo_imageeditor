@@ -108,6 +108,7 @@ final class get_editor_context extends external_api {
             'prefill_prompt' => $prefillprompt,
             'prefill_quality' => $prefillquality,
             'prefill_mode' => $prefillmode,
+            'credithtml' => self::credit_html($location),
         ];
     }
 
@@ -133,6 +134,7 @@ final class get_editor_context extends external_api {
             'prefill_prompt' => new external_value(PARAM_RAW, 'Prefill prompt when last job failed', VALUE_DEFAULT, ''),
             'prefill_quality' => new external_value(PARAM_ALPHA, 'Prefill quality when last job failed', VALUE_DEFAULT, 'medium'),
             'prefill_mode' => new external_value(PARAM_ALPHA, 'Prefill mode when last job failed', VALUE_DEFAULT, 'landscape'),
+            'credithtml' => self::credit_html_returns(),
         ]);
     }
 }

@@ -106,6 +106,7 @@ final class apply_manual_edit extends external_api {
             'imageurl' => new external_value(PARAM_URL, 'Current image URL'),
             'current_contenthash' => new external_value(PARAM_ALPHANUMEXT, 'Current file contenthash'),
             'history' => self::history_returns(),
+            'credithtml' => self::credit_html_returns(),
         ]);
     }
 }
