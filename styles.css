@@ -255,6 +255,19 @@
     border-radius: 0.25rem;
 }
 
+.dixeo-imageeditor-modal__history-source {
+    display: block;
+    max-width: 96px;
+    padding: 0.125rem 0.25rem;
+    overflow: hidden;
+    color: #495057;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .dixeo-imageeditor-modal__history-item > .dixeo-imageeditor-modal__history-menu {
     position: absolute;
     top: 0.25rem;
@@ -572,4 +585,48 @@ body.path-mod-slideshow .slide:hover .dixeo-slideshow-imageeditor .dixeo-imageed
 body.path-mod-slideshow .slide:focus-within .dixeo-slideshow-imageeditor .dixeo-imageeditor-editbtn {
     color: #fff;
     opacity: 1;
+}
+
+/* Search mode: one page of results in a 3x3 grid. */
+.dixeo-imageeditor-search__grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: .5rem;
+}
+
+.dixeo-imageeditor-search__item {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: .25rem;
+    border: 2px solid transparent;
+    border-radius: .25rem;
+    cursor: pointer;
+}
+
+.dixeo-imageeditor-search__item:focus {
+    outline: 2px solid #0f6cbf;
+    outline-offset: 1px;
+}
+
+.dixeo-imageeditor-search__item.selected {
+    border-color: #0f6cbf;
+}
+
+.dixeo-imageeditor-search__item img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+.dixeo-imageeditor-search__title,
+.dixeo-imageeditor-search__meta {
+    overflow: hidden;
+    font-size: .75rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.dixeo-imageeditor-search__meta {
+    color: #6a737b;
 }

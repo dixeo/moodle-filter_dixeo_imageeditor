@@ -33,8 +33,9 @@ define([
     'filter_dixeo_imageeditor/toast',
     'local_dixeo/network',
     'filter_dixeo_imageeditor/connection',
+    'filter_dixeo_imageeditor/search_mode',
 ], function(CancelModal, ModalEvents, Notification, Templates, Str, PreviewEditor, imageSync, polling, toast, Network,
-        Connection) {
+        Connection, searchMode) {
     'use strict';
 
     /* eslint-disable camelcase -- Mustache context and webservice fields use Moodle snake_case. */
@@ -253,8 +254,9 @@ const mapHistoryForCarousel = (history, currentContenthash) => (history || []).m
 const buildModalContext = (context, mode) => {
     const canGenerate = context.policy_can_generate && context.cap_can_generate;
     const canEdit = context.policy_can_edit && context.cap_can_edit;
-    const showAiPanel = canGenerate || canEdit;
-    const showModeToggle = canGenerate && canEdit;
+    const canSearch = !!context.can_search;
+    const showAiPanel = canGenerate || canEdit || canSearch;
+    const showModeToggle = (canGenerate && canEdit) || canSearch;
     const showAiEditMode = canEdit;
     const activeMode = showAiEditMode && mode === 'edit' ? 'edit' : 'generate';
     const isGenerate = activeMode === 'generate';
@@ -269,6 +271,8 @@ const buildModalContext = (context, mode) => {
         show_ai_edit_mode: showAiEditMode,
         mode_generate_active: isGenerate,
         mode_edit_active: !isGenerate,
+        can_search: canSearch,
+        show_generate_option: canGenerate,
         qualities: QUALITY_OPTIONS,
         aspects: ASPECT_OPTIONS,
         history: mapHistoryForCarousel(context.history, context.current_contenthash || ''),
@@ -355,14 +359,15 @@ const fetchEditorContext = (wrap) => Network.retryRead(() => Network.call({
 const callAction = (methodname, args) => Network.call({methodname, args}, {timeout: Network.TIMEOUT_ACTION_MS});
 
 /**
- * Fetch fresh history and current contenthash from the server.
+ * Fetch fresh history, current contenthash and caption from the server.
  *
  * @param {HTMLElement} wrap
- * @returns {Promise<{history: Array, currentContenthash: string}>}
+ * @returns {Promise<{history: Array, currentContenthash: string, credithtml: string}>}
  */
 const fetchEditorSnapshot = (wrap) => fetchEditorContext(wrap).then((response) => ({
     history: response.history || [],
     currentContenthash: response.current_contenthash || '',
+    credithtml: response.credithtml || '',
 }));
 
 /**
@@ -451,6 +456,7 @@ const openHistoryPreviewModal = async(options) => {
         const previewContext = {
             previewurl: item.previewurl,
             timecreated: item.timecreated,
+            sourcelabel: item.sourcelabel || '',
             versionid: item.id,
             has_prev: index > 0,
             has_next: index < historyState.history.length - 1,
@@ -727,6 +733,23 @@ const openEditor = (wrap) => {
         };
 
         const setMode = async(nextMode) => {
+            const aiForm = root.querySelector('[data-region="ai-form"]');
+            const searchPanel = root.querySelector('[data-region="search-panel"]');
+            if (aiForm instanceof HTMLElement) {
+                aiForm.hidden = nextMode === 'search';
+            }
+            if (searchPanel instanceof HTMLElement) {
+                searchPanel.hidden = nextMode !== 'search';
+            }
+            root.querySelectorAll('input[name="dixeo-imageeditor-mode"]').forEach((input) => {
+                const label = input instanceof HTMLInputElement ? input.closest('label') : null;
+                if (label) {
+                    label.classList.toggle('active', input.value === nextMode);
+                }
+            });
+            if (nextMode === 'search') {
+                return;
+            }
             mode = nextMode;
             const isGenerate = mode === 'generate';
 
@@ -879,6 +902,48 @@ const openEditor = (wrap) => {
             });
         }
 
+        /**
+         * Give the generate controls back once the image job of this location stops.
+         */
+        const releaseSubmit = () => {
+            setPreviewGenerating(root, false);
+            setSubmitDisabled(root, false);
+        };
+
+        /**
+         * Callbacks that follow the image job of this location until it is applied, then refresh
+         * the preview and the history.
+         *
+         * @param {Object} [options]
+         * @param {boolean} [options.lostStart=false] Whether the request that started the job lost its answer.
+         * @returns {Object} Callbacks for polling.startStatusPolling().
+         */
+        const buildPollCallbacks = ({lostStart = false} = {}) => ({
+            onApplied: async(status) => {
+                releaseSubmit();
+                if (!previewEditor?.isEditing()) {
+                    await imageSync.applyImageResponse({
+                        imageurl: status.imageurl || '',
+                        current_contenthash: status.current_contenthash || wrap.dataset.contenthash || '',
+                        history: [],
+                    }, {
+                        wrap,
+                        root,
+                        previewEditor,
+                        syncHistory: async() => undefined,
+                    });
+                }
+                const snapshot = await fetchEditorSnapshot(wrap);
+                if (!previewEditor?.isEditing()) {
+                    imageSync.applyCaptionToWrap(wrap, snapshot.credithtml);
+                }
+                await syncHistory(snapshot.history, snapshot.currentContenthash);
+            },
+            onFailed: releaseSubmit,
+            onTimeout: releaseSubmit,
+            lostStart,
+        });
+
         const handleSubmitJob = async() => {
             if (previewEditor?.isEditing()) {
                 return;
@@ -900,45 +965,18 @@ const openEditor = (wrap) => {
             setPreviewGenerating(root, true, label);
             polling.setGeneratingOverlay(wrap, true, label);
 
-            const releaseSubmit = () => {
-                setPreviewGenerating(root, false);
-                setSubmitDisabled(root, false);
-            };
-            const pollCallbacks = {
-                onApplied: async(status) => {
-                    setPreviewGenerating(root, false);
-                    setSubmitDisabled(root, false);
-                    if (!previewEditor?.isEditing()) {
-                        await imageSync.applyImageResponse({
-                            imageurl: status.imageurl || '',
-                            current_contenthash: status.current_contenthash || wrap.dataset.contenthash || '',
-                            history: [],
-                        }, {
-                            wrap,
-                            root,
-                            previewEditor,
-                            syncHistory: async() => undefined,
-                        });
-                    }
-                    const snapshot = await fetchEditorSnapshot(wrap);
-                    await syncHistory(snapshot.history, snapshot.currentContenthash);
-                },
-                onFailed: releaseSubmit,
-                onTimeout: releaseSubmit,
-            };
-
             submitJob(wrap, mode, {
                 prompt,
                 size: getSelectedSize(root),
                 quality: getCheckedRadioValue(root, 'dixeo-imageeditor-quality') || 'medium',
             }).then(() => {
-                polling.startStatusPolling(wrap, pollCallbacks);
+                polling.startStatusPolling(wrap, buildPollCallbacks());
                 return undefined;
             }).catch((error) => {
                 if (Network.isConnectionError(error)) {
                     // The start may have reached the server: follow the location status instead
                     // of sending it again.
-                    polling.startStatusPolling(wrap, Object.assign({}, pollCallbacks, {lostStart: true}));
+                    polling.startStatusPolling(wrap, buildPollCallbacks({lostStart: true}));
                     return;
                 }
                 releaseSubmit();
@@ -946,6 +984,15 @@ const openEditor = (wrap) => {
                 Notification.exception(error);
             });
         };
+
+        if (context.can_search) {
+            searchMode.init(root, () => imageSync.getLocationArgs(wrap), async({lostStart}) => {
+                const label = await Str.getString('generating_status', COMPONENT);
+                setPreviewGenerating(root, true, label);
+                polling.setGeneratingOverlay(wrap, true, label);
+                polling.startStatusPolling(wrap, buildPollCallbacks({lostStart}));
+            });
+        }
 
         root.addEventListener('change', (event) => {
             const target = event.target;
@@ -962,6 +1009,9 @@ const openEditor = (wrap) => {
                 }
                 if (target.value === 'edit' && canEdit) {
                     setMode('edit').catch(Notification.exception);
+                }
+                if (target.value === 'search' && context.can_search) {
+                    setMode('search').catch(Notification.exception);
                 }
             }
         });

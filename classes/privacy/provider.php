@@ -73,6 +73,14 @@ class provider implements
             'privacy:metadata:local_dixeo'
         );
 
+        $collection->add_external_location_link(
+            'dixeo_api',
+            [
+                'searchterm' => 'privacy:metadata:dixeo_api:searchterm',
+            ],
+            'privacy:metadata:local_dixeo'
+        );
+
         return $collection;
     }
 

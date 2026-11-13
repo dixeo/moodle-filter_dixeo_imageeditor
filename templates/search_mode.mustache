@@ -1,0 +1,47 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template filter_dixeo_imageeditor/search_mode
+
+    Search mode of the image editor: search field, cost notice, results grid and apply button.
+    Result items are added by filter_dixeo_imageeditor/search_mode with textContent only.
+
+    Example context (json):
+    {
+        "uniqid": "abc"
+    }
+}}
+<div class="dixeo-imageeditor-search" data-region="search-panel" hidden>
+    <form class="mb-2" data-region="search-form" role="search">
+        <label for="dixeo-imageeditor-search-{{uniqid}}" class="font-weight-bold">{{#str}} search_label, filter_dixeo_imageeditor {{/str}}</label>
+        <div class="input-group">
+            <input type="search" class="form-control" id="dixeo-imageeditor-search-{{uniqid}}" maxlength="200"
+                data-region="search-query" placeholder="{{#str}} search_placeholder, filter_dixeo_imageeditor {{/str}}">
+            <div class="input-group-append">
+                <button type="submit" class="btn btn-secondary" data-region="search-submit">{{#str}} search_submit, filter_dixeo_imageeditor {{/str}}</button>
+            </div>
+        </div>
+    </form>
+    <p class="small text-muted" data-region="search-cost-notice">{{#str}} search_cost_notice, filter_dixeo_imageeditor {{/str}}</p>
+    <div class="dixeo-imageeditor-search__grid" role="radiogroup" data-region="search-grid"
+        aria-label="{{#str}} search_label, filter_dixeo_imageeditor {{/str}}"></div>
+    <p class="sr-only visually-hidden" aria-live="polite" data-region="search-live"></p>
+    <p class="small" data-region="search-message" hidden></p>
+    <button type="button" class="dixeo-imageeditor-modal__submit w-100 mt-3" data-region="search-apply" disabled>
+        {{#str}} search_apply, filter_dixeo_imageeditor {{/str}}
+    </button>
+</div>

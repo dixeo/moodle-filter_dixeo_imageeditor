@@ -1,7 +1,8 @@
 {{!
     @template filter_dixeo_imageeditor/history_carousel
 
-    Scrollable version history thumbnails with per-item actions menu.
+    Scrollable version history thumbnails with per-item actions menu. Each thumbnail shows how its
+    image was made; the label is part of the thumbnail button's accessible name.
 
     Example context (json):
     {
@@ -10,12 +11,16 @@
                 "id": 42,
                 "previewurl": "https://example.com/moodle/fixture-thumb.png",
                 "timecreated": 1710000000,
+                "source": "searched",
+                "sourcelabel": "Searched",
                 "is_current": true
             },
             {
                 "id": 43,
                 "previewurl": "https://example.com/moodle/fixture-thumb-2.png",
                 "timecreated": 1710003600,
+                "source": "original",
+                "sourcelabel": "Original",
                 "is_current": false
             }
         ]
@@ -30,21 +35,24 @@
             data-action="preview-history"
             data-versionid="{{id}}"
             title="{{#userdate}} {{timecreated}}, {{#str}} strftimedatetimeshort, core_langconfig {{/str}} {{/userdate}}"
+            aria-label="{{#sourcelabel}}{{sourcelabel}}, {{/sourcelabel}}{{#userdate}} {{timecreated}}, {{#str}} strftimedatetimeshort, core_langconfig {{/str}} {{/userdate}}"
         >
             <img src="{{previewurl}}" alt="" class="dixeo-imageeditor-modal__history-thumb">
         </button>
+        <small class="dixeo-imageeditor-modal__history-source" aria-hidden="true">{{sourcelabel}}</small>
         <div class="dropdown dixeo-imageeditor-modal__history-menu">
             <button
                 type="button"
                 class="btn btn-sm btn-light dropdown-toggle dixeo-imageeditor-modal__history-menu-toggle"
                 data-toggle="dropdown"
+                data-bs-toggle="dropdown"
                 aria-haspopup="true"
                 aria-expanded="false"
                 aria-label="{{#str}} history_actions, filter_dixeo_imageeditor {{/str}}"
             >
                 <i class="icon fa fa-ellipsis-v fa-fw" aria-hidden="true"></i>
             </button>
-            <div class="dropdown-menu dropdown-menu-right" role="menu">
+            <div class="dropdown-menu dropdown-menu-right dropdown-menu-end" role="menu">
                 <button
                     type="button"
                     class="dropdown-item"

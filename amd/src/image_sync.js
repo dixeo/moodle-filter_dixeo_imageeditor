@@ -170,6 +170,42 @@ define([], function() {
     };
 
     /**
+     * Show the caption the server returned for the image of a wrapper, or remove it.
+     *
+     * The markup is built and formatted by the server from the stored credit. A content image's
+     * caption is the element right after its wrapper; a slideshow featured image fills the credit
+     * container of its slide. Tile photos are credited in the course credit block instead.
+     *
+     * @param {HTMLElement} wrap
+     * @param {string} html Caption HTML, or an empty string when the image has no caption.
+     */
+    const applyCaptionToWrap = (wrap, html) => {
+        if (wrap.dataset.tilesSection === '1') {
+            return;
+        }
+        const markup = (html || '').trim();
+        if (wrap.dataset.slideshowSlide === '1') {
+            const slide = wrap.closest('.slide');
+            const container = slide instanceof HTMLElement ? slide.querySelector('.slideshow-image-credit') : null;
+            if (!(container instanceof HTMLElement)) {
+                return;
+            }
+            container.innerHTML = markup;
+            container.hidden = markup === '';
+            slide.classList.toggle('has-image-credit', markup !== '');
+            return;
+        }
+        const existing = wrap.nextElementSibling;
+        const hasCaption = existing instanceof HTMLElement && existing.classList.contains('dixeo-image-credit');
+        if (markup !== '') {
+            wrap.insertAdjacentHTML('afterend', markup);
+        }
+        if (hasCaption) {
+            existing.remove();
+        }
+    };
+
+    /**
      * Update the modal preview image.
      *
      * @param {HTMLElement} root
@@ -193,6 +229,8 @@ define([], function() {
     /**
      * Apply a server image-replacement response to the page and modal preview.
      *
+     * A response carrying credithtml also updates the caption of the image on the page.
+     *
      * @param {Object} response
      * @param {Object} context
      * @param {HTMLElement} context.wrap
@@ -210,6 +248,9 @@ define([], function() {
 
         if (!skipPreviewSync) {
             applyImageToWrap(wrap, response.imageurl || '', contenthash);
+            if (typeof response.credithtml === 'string') {
+                applyCaptionToWrap(wrap, response.credithtml);
+            }
             updatePreviewImage(root, response.imageurl || '', contenthash);
             if (previewEditor?.commitSavedImage) {
                 previewEditor.commitSavedImage(imageurl);
@@ -227,6 +268,7 @@ define([], function() {
         getLocationKey,
         appendImageRev,
         applyImageToWrap,
+        applyCaptionToWrap,
         updatePreviewImage,
         applyImageResponse,
     };

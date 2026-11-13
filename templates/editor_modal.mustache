@@ -14,6 +14,8 @@
         "show_ai_edit_mode": true,
         "mode_generate_active": true,
         "mode_edit_active": false,
+        "can_search": true,
+        "show_generate_option": true,
         "upload_accept": ".png,.jpg,.jpeg,.gif,.webp",
         "has_history": true,
         "qualities": [
@@ -43,6 +45,7 @@
             {{#show_mode_toggle}}
             <div class="dixeo-imageeditor-modal__mode-toggle mb-3">
                 <div class="btn-group btn-group-toggle w-100" data-toggle="buttons">
+                    {{#show_generate_option}}
                     <label class="btn btn-outline-secondary {{#mode_generate_active}}active{{/mode_generate_active}}">
                         <input
                             type="radio"
@@ -54,6 +57,8 @@
                         >
                         {{#str}} mode_new_image, filter_dixeo_imageeditor {{/str}}
                     </label>
+                    {{/show_generate_option}}
+                    {{#show_ai_edit_mode}}
                     <label class="btn btn-outline-secondary {{#mode_edit_active}}active{{/mode_edit_active}}">
                         <input
                             type="radio"
@@ -65,10 +70,28 @@
                         >
                         {{#str}} mode_edit_current_image, filter_dixeo_imageeditor {{/str}}
                     </label>
+                    {{/show_ai_edit_mode}}
+                    {{#can_search}}
+                    <label class="btn btn-outline-secondary">
+                        <input
+                            type="radio"
+                            class="btn-check"
+                            name="dixeo-imageeditor-mode"
+                            value="search"
+                            data-action="mode-search"
+                        >
+                        {{#str}} mode_search, filter_dixeo_imageeditor {{/str}}
+                    </label>
+                    {{/can_search}}
                 </div>
             </div>
             {{/show_mode_toggle}}
 
+            {{#can_search}}
+            {{> filter_dixeo_imageeditor/search_mode }}
+            {{/can_search}}
+
+            <div data-region="ai-form">
             <div class="form-group mb-3">
                 <p
                     class="dixeo-imageeditor-modal__prompt-label mb-1"
@@ -139,6 +162,7 @@
                 {{#mode_edit_active}}{{#show_ai_edit_mode}}{{#str}} submit_edit, filter_dixeo_imageeditor {{/str}}{{/show_ai_edit_mode}}{{/mode_edit_active}}
                 {{^mode_edit_active}}{{#str}} submit_generate, filter_dixeo_imageeditor {{/str}}{{/mode_edit_active}}
             </button>
+            </div>
         </div>
         {{/show_ai_panel}}
         <div class="{{#show_ai_panel}}col-xl-8 col-lg-7{{/show_ai_panel}}{{^show_ai_panel}}col-12{{/show_ai_panel}}">
