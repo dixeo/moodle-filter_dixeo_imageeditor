@@ -28,6 +28,7 @@ namespace filter_dixeo_imageeditor;
 use context_module;
 use filter_dixeo_imageeditor\external\start_edit;
 use local_dixeo\service\image\content\location;
+use local_dixeo\service\image\content_target;
 use local_dixeo\repository\image\job_repository;
 use local_dixeo\dto\operation_result;
 use local_dixeo\external\service_factory;
@@ -153,8 +154,42 @@ final class start_edit_test extends \advanced_testcase {
             );
             $this->fail('Expected moodle_exception');
         } catch (\moodle_exception $e) {
-            $this->assertSame('error_locked', $e->errorcode);
+            $this->assertSame('dixeo_image_job_locked', $e->errorcode);
         }
+    }
+
+    public function test_start_edit_refuses_while_another_start_holds_the_image(): void {
+        global $CFG;
+
+        // The record lock factory refuses a second lock on the same key within one process.
+        $CFG->lock_factory = '\\core\\lock\\db_record_lock_factory';
+        [$location, $courseid] = $this->create_page_image_location();
+        $held = \core\lock\lock_config::get_lock_factory('local_dixeo_image_job')
+            ->get_lock('target_' . content_target::from_location($location)->get_location_hash(), 0);
+        $this->assertNotFalse($held);
+
+        $mock = $this->createMock(image_generation_service::class);
+        $mock->expects($this->never())->method('submit_content_image_edit_job');
+        service_factory::set_test_image_generation_service($mock);
+
+        try {
+            start_edit::execute(
+                $location->contextid,
+                $location->component,
+                $location->filearea,
+                $location->itemid,
+                $location->filepath,
+                $location->filename,
+                $courseid,
+                'Make it brighter'
+            );
+            $this->fail('Expected moodle_exception');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('dixeo_image_job_locked', $e->errorcode);
+        } finally {
+            $held->release();
+        }
+        $this->assertFalse(job_repository::has_blocking_job($location));
     }
 
     public function test_start_edit_queues_job_when_unlocked(): void {

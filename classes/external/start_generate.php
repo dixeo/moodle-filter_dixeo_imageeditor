@@ -25,7 +25,6 @@ use filter_dixeo_imageeditor\adapter\file_replacer;
 use filter_dixeo_imageeditor\adapter\tiles_section_photo;
 use filter_dixeo_imageeditor\event\content_image_job_started;
 use local_dixeo\dto\job_binding_metadata;
-use local_dixeo\repository\image\job_repository;
 use local_dixeo\external\service_factory;
 use local_dixeo\service\image_generation_service;
 use local_dixeo\util\input_limits;
@@ -109,11 +108,9 @@ final class start_generate extends external_api {
             throw new \moodle_exception('prompt_required', 'filter_dixeo_imageeditor');
         }
 
-        if (job_repository::has_blocking_job($location)) {
-            throw new \moodle_exception('error_locked', 'filter_dixeo_imageeditor');
-        }
-
         $quality = self::validate_image_quality($params['quality']);
+        $prompt = trim($params['prompt']);
+        $size = $params['size'];
 
         $file = $location->get_stored_file();
         if ($file) {
@@ -124,37 +121,32 @@ final class start_generate extends external_api {
             $binding = job_binding_metadata::for_course($location->courseid);
         }
 
-        $imageservice = service_factory::get_image_generation_service('filter_dixeo_imageeditor');
-        $result = $imageservice->submit_content_image_generate_job(
-            $location->courseid,
-            $title,
-            trim($params['prompt']),
-            $params['size'],
-            $quality,
-            $binding
-        );
-
-        $jobid = trim((string) $result->jobid);
-        if ($jobid === '') {
-            throw new \moodle_exception('dixeo_image_job_empty_result', 'local_dixeo');
-        }
-
         $modemapping = [
             '1536x1024' => 'landscape',
             '1024x1536' => 'portrait',
             '1024x1024' => 'square',
         ];
-        $mode = $modemapping[$params['size']] ?? 'landscape';
+        $mode = $modemapping[$size] ?? 'landscape';
 
-        $queued = self::queue_content_image_job(
+        $imageservice = service_factory::get_image_generation_service('filter_dixeo_imageeditor');
+        $courseid = $location->courseid;
+        $queued = self::start_content_image_job(
             $location,
-            $jobid,
             (int) $USER->id,
             file_replacer::SOURCE_GENERATED,
-            trim($params['prompt']),
+            fn(): string => (string) $imageservice->submit_content_image_generate_job(
+                $courseid,
+                $title,
+                $prompt,
+                $size,
+                $quality,
+                $binding
+            )->jobid,
+            $prompt,
             $quality,
             $mode
         );
+        $jobid = $queued['jobid'];
 
         content_image_job_started::create_from_location($location, (int) $USER->id, $jobid, 'generate')->trigger();
 

@@ -158,22 +158,28 @@ trait location_parameters {
     }
 
     /**
-     * Queue lock and adhoc poll task after a remote job was accepted.
+     * Submit a paid content image job and track it, with one job in flight per image.
+     *
+     * The in-flight check, the remote submit, the job row and the poll task run under the
+     * per-target lock of {@see job_orchestrator::submit_exclusive()}, so a concurrent start on
+     * the same image is refused before it reaches the paid submit. Run every validation
+     * before calling this, so it never runs while the lock is held.
      *
      * @param location $location
-     * @param string $jobid
-     * @param int $userid
-     * @param string $source
+     * @param int $userid Job owner.
+     * @param string $source Poll apply source label.
+     * @param \Closure $submit fn(): string; submits the remote job and returns its id.
      * @param string|null $prompt
      * @param string|null $quality
      * @param string|null $mode
      * @return array{jobid: string, status: string}
+     * @throws \moodle_exception dixeo_image_job_locked when another start holds the image or a job is in flight.
      */
-    protected static function queue_content_image_job(
+    protected static function start_content_image_job(
         location $location,
-        string $jobid,
         int $userid,
         string $source,
+        \Closure $submit,
         ?string $prompt = null,
         ?string $quality = null,
         ?string $mode = null
@@ -182,10 +188,10 @@ trait location_parameters {
         $binding = $file ? job_binding_metadata::for_stored_file($file) : null;
         $cmid = ($binding !== null && $binding->cmid > 0) ? $binding->cmid : null;
 
-        job_orchestrator::submit_and_queue(
+        $jobid = job_orchestrator::submit_exclusive(
             content_target::from_location($location),
-            $jobid,
             $userid,
+            $submit,
             [
                 'placeholderid' => null,
                 'targettable' => null,

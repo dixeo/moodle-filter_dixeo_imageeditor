@@ -24,7 +24,6 @@ use filter_dixeo_imageeditor\adapter\feature_gate;
 use filter_dixeo_imageeditor\adapter\file_replacer;
 use filter_dixeo_imageeditor\event\content_image_job_started;
 use local_dixeo\dto\job_binding_metadata;
-use local_dixeo\repository\image\job_repository;
 use local_dixeo\external\service_factory;
 use local_dixeo\service\image_generation_service;
 use local_dixeo\util\input_limits;
@@ -109,11 +108,9 @@ final class start_edit extends external_api {
             throw new \moodle_exception('instructions_required', 'filter_dixeo_imageeditor');
         }
 
-        if (job_repository::has_blocking_job($location)) {
-            throw new \moodle_exception('error_locked', 'filter_dixeo_imageeditor');
-        }
-
         $quality = self::validate_image_quality($params['quality']);
+        $instructions = trim($params['instructions']);
+        $size = $params['size'];
 
         $file = $location->get_stored_file();
         if (!$file) {
@@ -123,26 +120,21 @@ final class start_edit extends external_api {
         $binding = job_binding_metadata::for_stored_file($file);
 
         $imageservice = service_factory::get_image_generation_service('filter_dixeo_imageeditor');
-        $result = $imageservice->submit_content_image_edit_job(
-            $location->courseid,
-            [$b64],
-            trim($params['instructions']),
-            $params['size'],
-            $quality,
-            $binding
-        );
-
-        $jobid = trim((string) $result->jobid);
-        if ($jobid === '') {
-            throw new \moodle_exception('dixeo_image_job_empty_result', 'local_dixeo');
-        }
-
-        $queued = self::queue_content_image_job(
+        $courseid = $location->courseid;
+        $queued = self::start_content_image_job(
             $location,
-            $jobid,
             (int) $USER->id,
-            file_replacer::SOURCE_EDITED
+            file_replacer::SOURCE_EDITED,
+            fn(): string => (string) $imageservice->submit_content_image_edit_job(
+                $courseid,
+                [$b64],
+                $instructions,
+                $size,
+                $quality,
+                $binding
+            )->jobid
         );
+        $jobid = $queued['jobid'];
 
         content_image_job_started::create_from_location($location, (int) $USER->id, $jobid, 'edit')->trigger();
 
