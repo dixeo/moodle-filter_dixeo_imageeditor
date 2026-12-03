@@ -27,6 +27,7 @@ namespace filter_dixeo_imageeditor;
 
 use filter_dixeo_imageeditor\adapter\file_replacer;
 use filter_dixeo_imageeditor\adapter\tiles_section_photo;
+use filter_dixeo_imageeditor\external\apply_upload;
 use format_tiles\local\format_option;
 use local_dixeo\service\image\content\location;
 
@@ -35,6 +36,7 @@ use local_dixeo\service\image\content\location;
  *
  * @covers \filter_dixeo_imageeditor\adapter\tiles_section_photo
  * @covers \filter_dixeo_imageeditor\adapter\file_replacer
+ * @covers \filter_dixeo_imageeditor\adapter\location_access
  */
 final class tiles_section_photo_test extends \advanced_testcase {
     public function setUp(): void {
@@ -156,5 +158,54 @@ final class tiles_section_photo_test extends \advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         file_replacer::apply_binary($location, self::fixture_png_bytes(), 2, file_replacer::SOURCE_UPLOAD);
+    }
+
+    /**
+     * Upload a PNG to a location through the external, as the current user.
+     *
+     * @param location $location
+     * @return array External result.
+     */
+    private static function upload_png(location $location): array {
+        return apply_upload::execute(
+            $location->contextid,
+            $location->component,
+            $location->filearea,
+            $location->itemid,
+            $location->filepath,
+            $location->filename,
+            $location->courseid,
+            base64_encode(self::fixture_png_bytes())
+        );
+    }
+
+    public function test_pending_photo_is_refused_without_course_update(): void {
+        global $DB;
+
+        [$course, $section, $context] = $this->create_tiles_section();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        assign_capability('moodle/course:update', CAP_PROHIBIT, $roleid, $context->id, true);
+        $this->setUser($teacher);
+        $location = $this->pending_location($context, $section, (int) $course->id);
+
+        try {
+            self::upload_png($location);
+            $this->fail('Expected required_capability_exception');
+        } catch (\required_capability_exception $e) {
+            $this->assertSame('nopermissions', $e->errorcode);
+        }
+        $this->assertNull($location->get_stored_file());
+    }
+
+    public function test_pending_photo_is_stored_for_default_teacher(): void {
+        [$course, $section, $context] = $this->create_tiles_section();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $this->setUser($teacher);
+        $location = $this->pending_location($context, $section, (int) $course->id);
+
+        self::upload_png($location);
+
+        $this->assertNotNull($location->get_stored_file());
     }
 }

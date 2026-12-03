@@ -338,4 +338,18 @@ final class revert_version_test extends \advanced_testcase {
             $this->assertSame('error_revert_blocked', $e->errorcode);
         }
     }
+
+    public function test_revert_version_refuses_page_without_manageactivities(): void {
+        global $DB, $USER;
+
+        [$location, $courseid] = $this->create_page_image_location();
+        file_replacer::apply_binary($location, self::fixture_jpeg_bytes(), (int) $USER->id, file_replacer::SOURCE_UPLOAD);
+        $versionid = (int) file_replacer::get_history_for_location($location)[0]['id'];
+        $teacher = $this->getDataGenerator()->create_and_enrol(get_course($courseid), 'editingteacher');
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        assign_capability('moodle/course:manageactivities', CAP_PROHIBIT, $roleid, $location->contextid, true);
+        $this->setUser($teacher);
+
+        $this->assert_revert_refused($location, $courseid, $versionid, 'nopermissions');
+    }
 }

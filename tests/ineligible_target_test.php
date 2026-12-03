@@ -280,4 +280,32 @@ final class ineligible_target_test extends \advanced_testcase {
             $versionid
         ));
     }
+
+    /**
+     * History of an eligible image is not served to an editor who may not manage its activity.
+     */
+    public function test_history_is_not_served_without_owner_capability(): void {
+        global $DB;
+
+        $contextid = $this->module_contextid('page');
+        $target = $this->store($contextid, 'mod_page', 'content', 'page.png', self::png());
+        $versionid = $this->add_version($target);
+        $location = location::from_stored_file($target);
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        assign_capability('moodle/course:manageactivities', CAP_PROHIBIT, $roleid, $contextid, true);
+        $this->setUser($teacher);
+
+        $served = filter_dixeo_imageeditor_pluginfile(
+            null,
+            null,
+            \context_system::instance(),
+            file_replacer::FILEAREA_HISTORY,
+            [$versionid, $location->contextid, $location->hash(), 'version-' . $versionid . '.bin'],
+            false,
+            ['dontdie' => true]
+        );
+
+        $this->assertFalse($served);
+    }
 }

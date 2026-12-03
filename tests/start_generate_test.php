@@ -158,6 +158,32 @@ final class start_generate_test extends \advanced_testcase {
         }
     }
 
+    public function test_start_generate_refuses_page_without_manageactivities(): void {
+        global $DB;
+
+        [$location, $courseid] = $this->create_page_image_location();
+        $teacher = $this->getDataGenerator()->create_and_enrol(get_course($courseid), 'editingteacher');
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        assign_capability('moodle/course:manageactivities', CAP_PROHIBIT, $roleid, $location->contextid, true);
+        $this->setUser($teacher);
+
+        $mock = $this->createMock(image_generation_service::class);
+        $mock->expects($this->never())->method('submit_content_image_generate_job');
+        service_factory::set_test_image_generation_service($mock);
+
+        $this->expectException(\required_capability_exception::class);
+        start_generate::execute(
+            $location->contextid,
+            $location->component,
+            $location->filearea,
+            $location->itemid,
+            $location->filepath,
+            $location->filename,
+            $courseid,
+            'A scenic mountain'
+        );
+    }
+
     public function test_start_generate_queues_job_when_unlocked(): void {
         [$location, $courseid] = $this->create_page_image_location();
 

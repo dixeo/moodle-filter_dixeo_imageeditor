@@ -20,6 +20,7 @@ use filter_dixeo_imageeditor\adapter\eligibility;
 use filter_dixeo_imageeditor\adapter\feature_gate;
 use filter_dixeo_imageeditor\adapter\file_replacer;
 use local_dixeo\repository\image\job_repository;
+use local_dixeo\service\content_edit_capability;
 use local_dixeo\service\image\content\location;
 
 /**
@@ -85,6 +86,9 @@ class text_filter extends \core_filters\text_filter {
         if (!has_capability('filter/dixeo_imageeditor:edit', $coursecontext)) {
             return;
         }
+        if (!content_edit_capability::can_edit_area('format_tiles', 'tilephoto', $coursecontext)) {
+            return;
+        }
         if (!\filter_dixeo_imageeditor\adapter\tiles_section_photo::photos_allowed()) {
             return;
         }
@@ -101,8 +105,9 @@ class text_filter extends \core_filters\text_filter {
      *
      * This runs on every formatted text for every user, so the checks go from cheapest to most
      * expensive: stage, markup, the edit capability in the filter context's course, the filter
-     * state, then the Dixeo switch. Images from another course than the filter context's are
-     * left unwrapped; each image is still checked against its own course.
+     * state, then the Dixeo switch. An image is wrapped only when the user may edit it: the
+     * edit capability in the image's own course, and the owner edit capability of its content
+     * in the file's own context (module, block or course).
      *
      * @param string $text HTML to filter.
      * @param array $options Filter options, including the format_text() stage.
@@ -170,6 +175,13 @@ class text_filter extends \core_filters\text_filter {
 
             $coursecontext = \context_course::instance($location->courseid, IGNORE_MISSING);
             if (!$coursecontext || !has_capability('filter/dixeo_imageeditor:edit', $coursecontext)) {
+                continue;
+            }
+            $filecontext = \context::instance_by_id($file->get_contextid(), IGNORE_MISSING);
+            if (
+                !$filecontext
+                || !content_edit_capability::can_edit_area($file->get_component(), $file->get_filearea(), $filecontext)
+            ) {
                 continue;
             }
 

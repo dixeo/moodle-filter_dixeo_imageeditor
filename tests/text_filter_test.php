@@ -37,6 +37,9 @@ final class text_filter_test extends \advanced_testcase {
     /** @var string HTML with one eligible embedded image. */
     private string $html;
 
+    /** @var \context_module Context of the page that holds the image. */
+    private \context_module $pagecontext;
+
     protected function setUp(): void {
         global $USER;
 
@@ -44,10 +47,15 @@ final class text_filter_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         filter_set_global_state('dixeo_imageeditor', TEXTFILTER_ON);
+        // Scripts are requested once per request; each test starts from a fresh page.
+        foreach (['amdsloaded', 'tilesloaded'] as $property) {
+            (new \ReflectionProperty(text_filter::class, $property))->setValue(null, false);
+        }
 
         $this->course = $this->getDataGenerator()->create_course();
         $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
         $context = \context_module::instance($page->cmid);
+        $this->pagecontext = $context;
         $draftitemid = file_get_unused_draft_itemid();
         $fs = get_file_storage();
         $fs->create_file_from_string([
@@ -142,5 +150,78 @@ final class text_filter_test extends \advanced_testcase {
         $this->filter()->setup($page, $context);
 
         $this->assertStringNotContainsString('filter_dixeo_imageeditor/editor', $page->requires->get_end_code());
+    }
+
+    /**
+     * An editor who may not manage the page gets the text unchanged.
+     */
+    public function test_image_without_owner_capability_is_not_wrapped(): void {
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $this->prohibit_for_teachers('moodle/course:manageactivities', $this->pagecontext);
+        $this->setUser($teacher);
+
+        $this->assertSame($this->html, $this->filter()->filter($this->html, ['stage' => 'post_clean']));
+    }
+
+    /**
+     * The tiles course script loads only for editors who may update the course.
+     */
+    public function test_tiles_script_requires_course_update(): void {
+        if (!class_exists(\format_tiles\local\tile_photo::class)) {
+            $this->markTestSkipped('format_tiles is not installed');
+        }
+        global $DB;
+
+        set_config('allowphototiles', 1, 'format_tiles');
+        $DB->set_field('course', 'format', 'tiles', ['id' => $this->course->id]);
+        $this->course = get_course($this->course->id);
+        $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
+        $this->setUser($teacher);
+
+        $this->assertStringContainsString('filter_dixeo_imageeditor/tiles_course', $this->tiles_page_end_code());
+
+        foreach (['amdsloaded', 'tilesloaded'] as $property) {
+            (new \ReflectionProperty(text_filter::class, $property))->setValue(null, false);
+        }
+        $this->prohibit_for_teachers('moodle/course:update', \context_course::instance($this->course->id));
+
+        $endcode = $this->tiles_page_end_code();
+        $this->assertStringContainsString('filter_dixeo_imageeditor/editor', $endcode);
+        $this->assertStringNotContainsString('filter_dixeo_imageeditor/tiles_course', $endcode);
+    }
+
+    /**
+     * Run the filter setup on a tiles course page and return the page's script code.
+     *
+     * @return string
+     */
+    private function tiles_page_end_code(): string {
+        global $PAGE;
+
+        $context = \context_course::instance((int) $this->course->id);
+        $page = new \moodle_page();
+        $page->set_context($context);
+        $page->set_course($this->course);
+        $page->set_pagelayout('course');
+        $page->set_pagetype('course-view-tiles');
+        $page->set_url(new \moodle_url('/course/view.php', ['id' => $this->course->id]));
+        $PAGE = $page;
+        $page->initialise_theme_and_output();
+
+        $this->filter()->setup($page, $context);
+
+        return $page->requires->get_end_code();
+    }
+
+    /**
+     * Prohibit a capability for the editing teacher role in a context.
+     *
+     * @param string $capability
+     * @param \context $context
+     */
+    private function prohibit_for_teachers(string $capability, \context $context): void {
+        global $DB;
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        assign_capability($capability, CAP_PROHIBIT, $roleid, $context->id, true);
     }
 }

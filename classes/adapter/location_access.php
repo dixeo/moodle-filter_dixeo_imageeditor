@@ -16,6 +16,7 @@
 
 namespace filter_dixeo_imageeditor\adapter;
 
+use local_dixeo\service\content_edit_capability;
 use local_dixeo\service\image\pluginfile_helper;
 
 /**
@@ -27,10 +28,15 @@ use local_dixeo\service\image\pluginfile_helper;
  */
 final class location_access {
     /**
-     * Require login and filter edit capability for a stored file's course/module.
+     * Require login, the filter edit capability in the file's course, and the owner edit capability
+     * of the file's content in the file's own context (module, block or course).
+     *
+     * Every external that reads or writes a location and the history preview rely on this check.
+     * Areas without a known owner capability are refused.
      *
      * @param \stored_file $file
      * @return int Course id.
+     * @throws \required_capability_exception When a capability is missing.
      */
     public static function require_edit_access_for_file(\stored_file $file): int {
         $courseid = pluginfile_helper::resolve_course_id_for_file($file);
@@ -53,21 +59,24 @@ final class location_access {
         }
 
         feature_gate::require_filter_edit($courseid);
+        content_edit_capability::require_edit_area($file->get_component(), $file->get_filearea(), $filecontext);
 
         return $courseid;
     }
 
     /**
-     * Require login and filter edit capability for a course-scoped location.
+     * Require login, the filter edit capability and the tiles photo owner capability in a course.
      *
      * Used when a tiles section still shows an icon and has no photo file yet.
      *
      * @param int $courseid
      * @return void
+     * @throws \required_capability_exception When a capability is missing.
      */
     public static function require_edit_access_for_course(int $courseid): void {
         $course = get_course($courseid);
         require_login($course);
         feature_gate::require_filter_edit($courseid);
+        content_edit_capability::require_edit_area('format_tiles', 'tilephoto', \context_course::instance($courseid));
     }
 }

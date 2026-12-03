@@ -257,4 +257,131 @@ final class apply_upload_test extends \advanced_testcase {
         }
         $this->assertSame($originalhash, $location->get_stored_file()->get_contenthash());
     }
+
+    /**
+     * Store a PNG in a file area and return its location.
+     *
+     * @param \context $context File context.
+     * @param string $component Frankenstyle component.
+     * @param string $filearea File area.
+     * @param int $itemid Item id.
+     * @return location
+     */
+    private function store_image(\context $context, string $component, string $filearea, int $itemid = 0): location {
+        $file = get_file_storage()->create_file_from_string([
+            'contextid' => $context->id,
+            'component' => $component,
+            'filearea' => $filearea,
+            'itemid' => $itemid,
+            'filepath' => '/',
+            'filename' => 'owned.png',
+        ], self::fixture_png_bytes());
+        return location::from_stored_file($file);
+    }
+
+    /**
+     * Prohibit a capability for the editing teacher role in a context.
+     *
+     * @param string $capability
+     * @param \context $context
+     */
+    private function prohibit_for_teachers(string $capability, \context $context): void {
+        global $DB;
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        assign_capability($capability, CAP_PROHIBIT, $roleid, $context->id, true);
+    }
+
+    /**
+     * Upload a JPEG to a location as the current user.
+     *
+     * @param location $location
+     * @return array External result.
+     */
+    private function upload_jpeg(location $location): array {
+        return apply_upload::execute(
+            $location->contextid,
+            $location->component,
+            $location->filearea,
+            $location->itemid,
+            $location->filepath,
+            $location->filename,
+            $location->courseid,
+            base64_encode(self::fixture_jpeg_bytes())
+        );
+    }
+
+    /**
+     * Assert an upload is refused for a missing capability and leaves the file unchanged.
+     *
+     * @param location $location
+     */
+    private function assert_upload_refused_for_capability(location $location): void {
+        $originalhash = $location->get_stored_file()->get_contenthash();
+        try {
+            $this->upload_jpeg($location);
+            $this->fail('Expected required_capability_exception');
+        } catch (\required_capability_exception $e) {
+            $this->assertSame('nopermissions', $e->errorcode);
+        }
+        $this->assertSame($originalhash, $location->get_stored_file()->get_contenthash());
+    }
+
+    public function test_apply_upload_refuses_page_without_manageactivities(): void {
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $context = context_module::instance($page->cmid);
+        $location = $this->store_image($context, 'mod_page', 'content');
+        $this->prohibit_for_teachers('moodle/course:manageactivities', $context);
+        $this->setUser($teacher);
+
+        $this->assert_upload_refused_for_capability($location);
+    }
+
+    public function test_apply_upload_refuses_html_block_without_block_edit(): void {
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $block = $this->getDataGenerator()->create_block('html', [
+            'parentcontextid' => \context_course::instance($course->id)->id,
+        ]);
+        $context = \context_block::instance($block->id);
+        $location = $this->store_image($context, 'block_html', 'content');
+        $this->prohibit_for_teachers('moodle/block:edit', $context);
+        $this->setUser($teacher);
+
+        $this->assert_upload_refused_for_capability($location);
+    }
+
+    public function test_apply_upload_refuses_slideshow_image_without_manageslides(): void {
+        if (!\core_component::get_component_directory('mod_slideshow')) {
+            $this->markTestSkipped('mod_slideshow is not installed.');
+        }
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $slideshow = $this->getDataGenerator()->create_module('slideshow', ['course' => $course->id]);
+        $context = context_module::instance($slideshow->cmid);
+        $location = $this->store_image($context, 'mod_slideshow', 'image', 1);
+        $this->prohibit_for_teachers('mod/slideshow:manageslides', $context);
+        $this->setUser($teacher);
+
+        $this->assert_upload_refused_for_capability($location);
+    }
+
+    public function test_apply_upload_allows_default_teacher_on_page_and_block(): void {
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $pagelocation = $this->store_image(context_module::instance($page->cmid), 'mod_page', 'content');
+        $block = $this->getDataGenerator()->create_block('html', [
+            'parentcontextid' => \context_course::instance($course->id)->id,
+        ]);
+        $blocklocation = $this->store_image(\context_block::instance($block->id), 'block_html', 'content');
+        $this->setUser($teacher);
+
+        foreach ([$pagelocation, $blocklocation] as $location) {
+            $originalhash = $location->get_stored_file()->get_contenthash();
+            $result = $this->upload_jpeg($location);
+            $this->assertNotSame($originalhash, $result['current_contenthash']);
+        }
+    }
 }

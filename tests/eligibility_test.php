@@ -143,6 +143,27 @@ final class eligibility_test extends \advanced_testcase {
     }
 
     /**
+     * Every eligible area has an owner edit capability, so no eligible image is refused as unmapped.
+     *
+     * @covers \local_dixeo\service\content_edit_capability::for_area
+     */
+    public function test_every_allowed_area_has_an_owner_capability(): void {
+        $areas = (new \ReflectionClassConstant(eligibility::class, 'ALLOWED_AREAS'))->getValue();
+        $areas['mod_label'] = ['intro'];
+        $this->assertNotEmpty($areas);
+
+        foreach ($areas as $component => $fileareas) {
+            foreach ($fileareas as $filearea) {
+                $this->assertTrue(eligibility::is_allowed_area($component, $filearea));
+                $this->assertNotNull(
+                    \local_dixeo\service\content_edit_capability::for_area($component, $filearea),
+                    $component . '/' . $filearea
+                );
+            }
+        }
+    }
+
+    /**
      * Raster web images only.
      */
     public function test_is_raster_web_mimetype(): void {
