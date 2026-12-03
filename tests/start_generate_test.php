@@ -272,4 +272,37 @@ final class start_generate_test extends \advanced_testcase {
 
         $this->assertSame('remote-limit-1', $result['jobid']);
     }
+
+    public function test_start_generate_refuses_without_contentimagegenerate(): void {
+        global $DB;
+
+        [$location, $courseid] = $this->create_page_image_location();
+        $teacher = $this->getDataGenerator()->create_and_enrol(get_course($courseid), 'editingteacher');
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        $coursecontext = \context_course::instance($courseid);
+        assign_capability('local/dixeo:contentimagegenerate', CAP_PROHIBIT, $roleid, $coursecontext->id, true);
+        $this->setUser($teacher);
+        $this->assertTrue(has_capability('filter/dixeo_imageeditor:edit', $coursecontext));
+
+        $mock = $this->createMock(image_generation_service::class);
+        $mock->expects($this->never())->method('submit_content_image_generate_job');
+        service_factory::set_test_image_generation_service($mock);
+
+        try {
+            start_generate::execute(
+                $location->contextid,
+                $location->component,
+                $location->filearea,
+                $location->itemid,
+                $location->filepath,
+                $location->filename,
+                $courseid,
+                'A scenic mountain'
+            );
+            $this->fail('Expected required_capability_exception');
+        } catch (\required_capability_exception $e) {
+            $this->assertSame(get_capability_string('local/dixeo:contentimagegenerate'), $e->a);
+        }
+        $this->assertFalse(job_repository::has_blocking_job($location));
+    }
 }

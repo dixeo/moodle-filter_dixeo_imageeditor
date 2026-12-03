@@ -70,4 +70,31 @@ final class feature_gate_test extends \advanced_testcase {
 
         $this->assertTrue(feature_gate::is_globally_enabled());
     }
+
+    /**
+     * Paid AI actions and their UI flags need both the filter and the local_dixeo capability.
+     */
+    public function test_ai_actions_need_filter_and_local_capability(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $context = \context_course::instance($course->id);
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        $this->setUser($teacher);
+
+        feature_gate::require_content_generate((int) $course->id);
+        feature_gate::require_content_edit((int) $course->id);
+        $this->assertSame(['can_generate' => true, 'can_edit' => true], feature_gate::capability_flags((int) $course->id));
+
+        assign_capability('filter/dixeo_imageeditor:edit', CAP_PROHIBIT, $roleid, $context->id, true);
+        $this->assertTrue(has_capability('local/dixeo:contentimagegenerate', $context));
+        $this->assertSame(['can_generate' => false, 'can_edit' => false], feature_gate::capability_flags((int) $course->id));
+        try {
+            feature_gate::require_content_generate((int) $course->id);
+            $this->fail('Expected required_capability_exception');
+        } catch (\required_capability_exception $e) {
+            $this->assertSame(get_capability_string('filter/dixeo_imageeditor:edit'), $e->a);
+        }
+    }
 }

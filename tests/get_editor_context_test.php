@@ -187,4 +187,51 @@ final class get_editor_context_test extends \advanced_testcase {
         $this->assertSame($expectgenerate, $result['policy_can_generate']);
         $this->assertSame($expectedit, $result['policy_can_edit']);
     }
+
+    /**
+     * Data provider for the AI capability flags.
+     *
+     * @return array<string, array{0: string, 1: bool, 2: bool}>
+     */
+    public static function prohibited_ai_capability_provider(): array {
+        return [
+            'generate prohibited' => ['local/dixeo:contentimagegenerate', false, true],
+            'edit prohibited' => ['local/dixeo:contentimageedit', true, false],
+        ];
+    }
+
+    /**
+     * The AI flags need the local_dixeo capability as well as the filter capability.
+     *
+     * @param string $capability Capability prohibited for editing teachers in the course.
+     * @param bool $expectgenerate
+     * @param bool $expectedit
+     * @dataProvider prohibited_ai_capability_provider
+     */
+    public function test_get_editor_context_capability_flags_need_local_capability(
+        string $capability,
+        bool $expectgenerate,
+        bool $expectedit
+    ): void {
+        global $DB;
+
+        [$location, $courseid] = $this->create_page_image_location();
+        $teacher = $this->getDataGenerator()->create_and_enrol(get_course($courseid), 'editingteacher');
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        assign_capability($capability, CAP_PROHIBIT, $roleid, \context_course::instance($courseid)->id, true);
+        $this->setUser($teacher);
+
+        $result = get_editor_context::execute(
+            $location->contextid,
+            $location->component,
+            $location->filearea,
+            $location->itemid,
+            $location->filepath,
+            $location->filename,
+            $courseid
+        );
+
+        $this->assertSame($expectgenerate, $result['cap_can_generate']);
+        $this->assertSame($expectedit, $result['cap_can_edit']);
+    }
 }

@@ -23,7 +23,9 @@ use local_dixeo\service\image\content\capability;
  * Feature gate checks for the filter and its externals.
  *
  * Combines the Moodle filter active state, {@see \local_dixeo\service\image\policy} modes, and
- * Moodle caps for editor UI (see also {@see \local_dixeo\service\image\content\capability} on externals).
+ * Moodle capabilities. Paid AI actions need filter/dixeo_imageeditor:edit and the matching
+ * local_dixeo capability from {@see \local_dixeo\service\image\content\capability}
+ * (local/dixeo:contentimagegenerate or local/dixeo:contentimageedit); the UI flags follow the same rule.
  *
  * @package    filter_dixeo_imageeditor
  * @copyright  2026 Dixeo
@@ -74,48 +76,52 @@ final class feature_gate {
     }
 
     /**
-     * Return generate and edit capability flags for a course.
+     * Return generate and edit capability flags for the current user in a course.
+     *
+     * Each flag needs filter/dixeo_imageeditor:edit and the matching local_dixeo capability,
+     * as {@see self::require_content_generate()} and {@see self::require_content_edit()} enforce.
      *
      * @param int $courseid
      * @return array{can_generate: bool, can_edit: bool}
      */
     public static function capability_flags(int $courseid): array {
+        global $USER;
+
         $context = \context_course::instance($courseid);
         $hasfilteredit = has_capability('filter/dixeo_imageeditor:edit', $context);
-        $cangenerate = has_capability('local/dixeo:contentimagegenerate', $context) || $hasfilteredit;
-        $canedit = has_capability('local/dixeo:contentimageedit', $context) || $hasfilteredit;
+        $userid = (int) $USER->id;
 
         return [
-            'can_generate' => $cangenerate,
-            'can_edit' => $canedit,
+            'can_generate' => $hasfilteredit && capability::can_generate($courseid, $userid),
+            'can_edit' => $hasfilteredit && capability::can_edit($courseid, $userid),
         ];
     }
 
     /**
      * Require permission to start a content image generate job.
      *
+     * Needs filter/dixeo_imageeditor:edit and local/dixeo:contentimagegenerate in the course.
+     *
      * @param int $courseid
      * @return void
+     * @throws \required_capability_exception When either capability is missing.
      */
     public static function require_content_generate(int $courseid): void {
-        $context = \context_course::instance($courseid);
-        if (has_capability('filter/dixeo_imageeditor:edit', $context)) {
-            return;
-        }
+        self::require_filter_edit($courseid);
         capability::require_generate($courseid);
     }
 
     /**
      * Require permission to start a content image edit job.
      *
+     * Needs filter/dixeo_imageeditor:edit and local/dixeo:contentimageedit in the course.
+     *
      * @param int $courseid
      * @return void
+     * @throws \required_capability_exception When either capability is missing.
      */
     public static function require_content_edit(int $courseid): void {
-        $context = \context_course::instance($courseid);
-        if (has_capability('filter/dixeo_imageeditor:edit', $context)) {
-            return;
-        }
+        self::require_filter_edit($courseid);
         capability::require_edit($courseid);
     }
 }

@@ -384,4 +384,23 @@ final class apply_upload_test extends \advanced_testcase {
             $this->assertNotSame($originalhash, $result['current_contenthash']);
         }
     }
+
+    public function test_apply_upload_allows_teacher_without_ai_capabilities(): void {
+        global $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+        $location = $this->store_image(context_module::instance($page->cmid), 'mod_page', 'content');
+        $roleid = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+        $coursecontextid = \context_course::instance($course->id)->id;
+        assign_capability('local/dixeo:contentimagegenerate', CAP_PROHIBIT, $roleid, $coursecontextid, true);
+        assign_capability('local/dixeo:contentimageedit', CAP_PROHIBIT, $roleid, $coursecontextid, true);
+        $this->setUser($teacher);
+        $originalhash = $location->get_stored_file()->get_contenthash();
+
+        $result = $this->upload_jpeg($location);
+
+        $this->assertNotSame($originalhash, $result['current_contenthash']);
+    }
 }

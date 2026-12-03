@@ -43,6 +43,8 @@ No Composer install step is required.
 | Capability | Description | Default roles |
 |------------|-------------|---------------|
 | `filter/dixeo_imageeditor:edit` | Edit embedded content images | Manager, Editing teacher |
+| `local/dixeo:contentimagegenerate` | AI generate in the image editor, in addition to `filter/dixeo_imageeditor:edit` | Manager, Editing teacher |
+| `local/dixeo:contentimageedit` | AI edit in the image editor, in addition to `filter/dixeo_imageeditor:edit` | Manager, Editing teacher |
 
 ## Privacy
 
