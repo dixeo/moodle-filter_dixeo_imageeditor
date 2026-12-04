@@ -37,6 +37,7 @@ $string['error_manual_blocked'] = 'Cannot save manual edits while an AI image jo
 $string['error_manual_invalid_image'] = 'The edited image could not be processed.';
 $string['error_not_eligible'] = 'This image cannot be edited.';
 $string['error_revert_blocked'] = 'Cannot revert while a job is in progress.';
+$string['error_unexpected'] = 'Something went wrong. Please try again or contact your administrator.';
 $string['error_upload_blocked'] = 'Cannot upload while an AI image job is in progress.';
 $string['error_upload_invalid_image'] = 'The uploaded file is not a supported image.';
 $string['error_upload_too_large'] = 'The image is larger than the maximum upload size ({$a}).';

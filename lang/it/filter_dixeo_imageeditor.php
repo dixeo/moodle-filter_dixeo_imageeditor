@@ -37,6 +37,7 @@ $string['error_manual_blocked'] = 'Impossibile salvare modifiche manuali mentre 
 $string['error_manual_invalid_image'] = 'L\'immagine modificata non può essere elaborata.';
 $string['error_not_eligible'] = 'Questa immagine non può essere modificata.';
 $string['error_revert_blocked'] = 'Impossibile ripristinare mentre un job è in corso.';
+$string['error_unexpected'] = 'Qualcosa è andato storto. Riprova o contatta l\'amministratore.';
 $string['error_upload_blocked'] = 'Impossibile caricare mentre un job immagine IA è in corso.';
 $string['error_upload_invalid_image'] = 'Il file caricato non è un\'immagine supportata.';
 $string['error_upload_too_large'] = 'L\'immagine supera la dimensione massima di caricamento ({$a}).';

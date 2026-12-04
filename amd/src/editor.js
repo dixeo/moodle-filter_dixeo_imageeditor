@@ -534,13 +534,13 @@ const openHistoryPreviewModal = async(options) => {
         if (action === 'history-prev' && index > 0) {
             event.preventDefault();
             index -= 1;
-            updatePreviewContent(previewRoot).catch(Notification.exception);
+            updatePreviewContent(previewRoot).catch(Connection.exception);
             return;
         }
         if (action === 'history-next' && index < historyState.history.length - 1) {
             event.preventDefault();
             index += 1;
-            updatePreviewContent(previewRoot).catch(Notification.exception);
+            updatePreviewContent(previewRoot).catch(Connection.exception);
             return;
         }
 
@@ -676,14 +676,14 @@ const openEditor = (wrap) => {
         modal.getRoot().on(ModalEvents.cancel, (event) => {
             if (previewEditor?.isDirty()) {
                 event.preventDefault();
-                confirmDiscardAndClose().catch(Notification.exception);
+                confirmDiscardAndClose().catch(Connection.exception);
             }
         });
 
         modal.getRoot().on(ModalEvents.outsideClick, (event) => {
             if (previewEditor?.isDirty()) {
                 event.preventDefault();
-                confirmDiscardAndClose().catch(Notification.exception);
+                confirmDiscardAndClose().catch(Connection.exception);
             }
         });
 
@@ -823,7 +823,7 @@ const openEditor = (wrap) => {
             uploadInput.addEventListener('change', () => {
                 const file = uploadInput.files?.[0];
                 if (file) {
-                    processUploadFile(file).catch(Notification.exception);
+                    processUploadFile(file).catch(Connection.exception);
                 }
             });
         }
@@ -874,7 +874,7 @@ const openEditor = (wrap) => {
                 event.preventDefault();
                 const file = event.dataTransfer?.files?.[0];
                 if (file) {
-                    processUploadFile(file).catch(Notification.exception);
+                    processUploadFile(file).catch(Connection.exception);
                 }
             });
         }
@@ -943,7 +943,7 @@ const openEditor = (wrap) => {
                 }
                 releaseSubmit();
                 polling.setGeneratingOverlay(wrap, false);
-                Notification.exception(error);
+                Connection.exception(error);
             });
         };
 
@@ -958,10 +958,10 @@ const openEditor = (wrap) => {
             }
             if (target.name === 'dixeo-imageeditor-mode') {
                 if (target.value === 'generate' && canGenerate) {
-                    setMode('generate').catch(Notification.exception);
+                    setMode('generate').catch(Connection.exception);
                 }
                 if (target.value === 'edit' && canEdit) {
-                    setMode('edit').catch(Notification.exception);
+                    setMode('edit').catch(Connection.exception);
                 }
             }
         });
@@ -1010,7 +1010,7 @@ const openEditor = (wrap) => {
                     editorRoot: root,
                     previewEditor,
                     onHistoryChange: (history, currentContenthash) => syncHistory(history, currentContenthash),
-                }).catch(Notification.exception);
+                }).catch(Connection.exception);
                 return;
             }
 

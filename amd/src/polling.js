@@ -22,13 +22,12 @@
  */
 
 define([
-    'core/notification',
     'core/str',
     'local_dixeo/network',
     'filter_dixeo_imageeditor/connection',
     'filter_dixeo_imageeditor/image_sync',
     'filter_dixeo_imageeditor/toast',
-], function(Notification, Str, Network, Connection, imageSync, toast) {
+], function(Str, Network, Connection, imageSync, toast) {
     'use strict';
 
     const GENERATING_CLASS = 'is-generating';
@@ -269,7 +268,7 @@ define([
                 const message = await Str.getString('error_job_failed', 'filter_dixeo_imageeditor');
                 await notifyJobResult(wrap, 'error', message);
             } catch (error) {
-                Notification.exception(error);
+                Connection.exception(error);
             }
         };
 

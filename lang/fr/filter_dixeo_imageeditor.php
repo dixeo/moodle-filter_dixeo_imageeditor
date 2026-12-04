@@ -37,6 +37,7 @@ $string['error_manual_blocked'] = 'Impossible d\'enregistrer les modifications m
 $string['error_manual_invalid_image'] = 'L\'image modifiée n\'a pas pu être traitée.';
 $string['error_not_eligible'] = 'Cette image ne peut pas être modifiée.';
 $string['error_revert_blocked'] = 'Impossible de revenir en arrière pendant qu\'une tâche est en cours.';
+$string['error_unexpected'] = 'Une erreur s\'est produite. Veuillez réessayer ou contacter votre administrateur.';
 $string['error_upload_blocked'] = 'Impossible de téléverser pendant qu\'une tâche d\'image IA est en cours.';
 $string['error_upload_invalid_image'] = 'Le fichier téléversé n\'est pas une image prise en charge.';
 $string['error_upload_too_large'] = 'L\'image dépasse la taille maximale de téléversement ({$a}).';

@@ -37,6 +37,7 @@ $string['error_manual_blocked'] = 'No se pueden guardar ediciones manuales mient
 $string['error_manual_invalid_image'] = 'No se pudo procesar la imagen editada.';
 $string['error_not_eligible'] = 'Esta imagen no se puede editar.';
 $string['error_revert_blocked'] = 'No se puede revertir mientras hay una tarea en curso.';
+$string['error_unexpected'] = 'Algo salió mal. Inténtelo de nuevo o contacte con el administrador.';
 $string['error_upload_blocked'] = 'No se puede subir mientras hay una tarea de imagen por IA en curso.';
 $string['error_upload_invalid_image'] = 'El archivo subido no es una imagen compatible.';
 $string['error_upload_too_large'] = 'La imagen supera el tamaño máximo de subida ({$a}).';

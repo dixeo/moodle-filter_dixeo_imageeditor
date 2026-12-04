@@ -37,6 +37,7 @@ $string['error_manual_blocked'] = 'Manuelle Bearbeitungen können nicht gespeich
 $string['error_manual_invalid_image'] = 'Das bearbeitete Bild konnte nicht verarbeitet werden.';
 $string['error_not_eligible'] = 'Dieses Bild kann nicht bearbeitet werden.';
 $string['error_revert_blocked'] = 'Zurücksetzen ist nicht möglich, solange ein Auftrag läuft.';
+$string['error_unexpected'] = 'Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut oder kontaktieren Sie Ihren Administrator.';
 $string['error_upload_blocked'] = 'Hochladen ist nicht möglich, solange ein KI-Bildauftrag läuft.';
 $string['error_upload_invalid_image'] = 'Die hochgeladene Datei ist kein unterstütztes Bild.';
 $string['error_upload_too_large'] = 'Das Bild ist größer als die maximale Upload-Größe ({$a}).';
