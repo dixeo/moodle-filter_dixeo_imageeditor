@@ -53,6 +53,7 @@ final class text_filter_test extends \advanced_testcase {
         }
 
         $this->course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo((int) $this->course->id);
         $page = $this->getDataGenerator()->create_module('page', ['course' => $this->course->id]);
         $context = \context_module::instance($page->cmid);
         $this->pagecontext = $context;

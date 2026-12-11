@@ -42,6 +42,8 @@ final class tiles_section_photo_test extends \advanced_testcase {
     public function setUp(): void {
         parent::setUp();
         $this->resetAfterTest(true);
+        // Courses created by the tests start with Dixeo on.
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
         if (!class_exists(\format_tiles\local\tile_photo::class)) {
             $this->markTestSkipped('format_tiles is not installed');
         }

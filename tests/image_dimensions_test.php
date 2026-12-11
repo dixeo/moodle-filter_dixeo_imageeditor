@@ -49,6 +49,8 @@ final class image_dimensions_test extends \advanced_testcase {
     protected function setUp(): void {
         parent::setUp();
         $this->resetAfterTest(true);
+        // Courses created by the tests start with Dixeo on.
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
         $this->setAdminUser();
         filter_set_global_state('dixeo_imageeditor', TEXTFILTER_ON);
         $course = $this->getDataGenerator()->create_course();

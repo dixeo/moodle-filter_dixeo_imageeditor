@@ -48,7 +48,12 @@ final class enabled_gate_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         filter_set_global_state('dixeo_imageeditor', TEXTFILTER_ON);
+        // Scripts are requested once per request; this test starts from a fresh page.
+        foreach (['amdsloaded', 'tilesloaded'] as $property) {
+            (new \ReflectionProperty(text_filter::class, $property))->setValue(null, false);
+        }
         $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo((int) $course->id);
         $context = \context_course::instance($course->id);
         \local_dixeo\external\service_factory::get_settings_config()->set(
             'local_dixeo',
@@ -165,6 +170,7 @@ final class enabled_gate_test extends \advanced_testcase {
         global $USER;
 
         $course = $this->getDataGenerator()->create_course();
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo((int) $course->id);
         $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
         $context = \context_module::instance($page->cmid);
         $draftitemid = file_get_unused_draft_itemid();

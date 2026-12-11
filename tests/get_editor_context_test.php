@@ -54,8 +54,9 @@ final class get_editor_context_test extends \advanced_testcase {
     public function setUp(): void {
         parent::setUp();
         $this->resetAfterTest(true);
+        // Courses created by the tests start with Dixeo on.
+        $this->getDataGenerator()->get_plugin_generator('local_dixeo')->enable_dixeo();
         filter_set_global_state('dixeo_imageeditor', TEXTFILTER_ON);
-        set_config('image_generation_enabled', 1, 'local_dixeo');
         set_config('image_generation_content_mode', policy::MODE_GENERATE_EDIT, 'local_dixeo');
     }
 
